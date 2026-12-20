@@ -231,11 +231,55 @@
   /* Step 3: Upload & Preview */
   .drop-btn {
     width: 100%; border: none; border-bottom: 1px solid var(--line);
-    padding: 24px 16px; text-align: center; background: #fafaf7;
-    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    padding: 18px 16px; text-align: center; background: #fafaf7;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
   }
   .drop-btn b { font-size: 13px; letter-spacing: 0.06em; }
   .drop-btn span { font-size: 11px; color: var(--mid); font-weight: 400; font-family: ui-monospace, monospace; }
+
+  .q-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 12px; border-bottom: 1px solid var(--line); background: #fafaf7;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--mid);
+  }
+  .q-head .q-acts { display: flex; gap: 10px; align-items: center; }
+  .q-head button {
+    border: none; background: transparent; padding: 2px 4px;
+    font-size: 10px; letter-spacing: 0.06em; color: var(--mid);
+  }
+  .q-head button:hover { color: var(--ink); background: transparent; }
+  .q-list {
+    max-height: 196px; overflow-y: auto; border-bottom: 1px solid var(--line);
+  }
+  .q-item {
+    display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center;
+    gap: 8px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--line);
+    cursor: pointer; background: var(--surface); font-size: 12px;
+  }
+  .q-item:last-child { border-bottom: none; }
+  .q-item:hover { background: #f4f4ee; }
+  .q-item.on { background: var(--ink); color: #fff; }
+  .q-item.done .q-name { color: var(--mid); }
+  .q-item.on.done .q-name { color: #d6d6d0; }
+  .q-idx {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; opacity: 0.65;
+  }
+  .q-name {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600;
+  }
+  .q-meta {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px;
+    color: var(--mid); white-space: nowrap;
+  }
+  .q-item.on .q-meta { color: #c4c4be; }
+  .q-item.done .q-meta { color: var(--ok); font-weight: 700; }
+  .q-item.on.done .q-meta { color: #86efac; }
+  .q-del {
+    border: none; background: transparent; color: inherit; opacity: 0.45;
+    padding: 2px 6px; font-size: 13px; line-height: 1;
+  }
+  .q-del:hover { opacity: 1; background: rgba(225,37,27,0.12); color: var(--red); }
+  .q-item.on .q-del:hover { background: rgba(255,255,255,0.18); color: #fff; }
 
   .meta-list { border-bottom: 1px solid var(--line); }
   .meta-row {
@@ -303,7 +347,7 @@
     <!-- Left: Pure Real Paper + Live Pen + Preview/Print Overlay -->
     <div class="panel">
       <div id="bedBox" class="bed-box"><canvas id="bed" width="512" height="724"></canvas></div>
-      <input id="fileIn" type="file" accept=".gcode,.gc,.g,.nc,.stl" style="display:none">
+      <input id="fileIn" type="file" accept=".gcode,.gc,.g,.nc,.stl" multiple style="display:none">
       <div id="bedFoot" class="bed-foot"></div>
     </div>
 
@@ -321,7 +365,7 @@ const ZS  = [0.2, 0.5, 1, 5];
 
 const FZU_W = 512, FZU_H = 724;
 const PAPER_REF = {
-  fzu: {
+  fzu_1: {
     p1: [(19.7 / 210) * FZU_W,  (1 - 211.7 / 297) * FZU_H],
     p2: [(200.2 / 210) * FZU_W, (1 - 211.7 / 297) * FZU_H],
     l12: 180.5, dx13: 3.7, dy13: -81.2, scale0: 0.90582,
@@ -336,7 +380,22 @@ const PAPER_REF = {
       { id: 'P3', x: 18.80,  y: 114.00, z: -15.60 },
     ],
   },
-  a4: {
+  fzu_2: {
+    p1: [0, 0],
+    p2: [FZU_W, 0],
+    l12: 210.0, dx13: 0.0, dy13: -200.0, scale0: 1.0,
+    fixedZDefault: -15.60,
+    labels: ['左上角', '右上角', '左下侧'],
+    file: '/points_fzu_p2.json',
+    storage: 'vyper_bm_fzu_2',
+    zStorage: 'vyper_fz_fzu',
+    defaults: [
+      { id: 'P1', x: 15.00,  y: 235.00, z: -15.60 },
+      { id: 'P2', x: 225.00, y: 235.00, z: -15.60 },
+      { id: 'P3', x: 15.00,  y: 35.00,  z: -15.60 },
+    ],
+  },
+  a4_1: {
     p1: [0, 0],
     p2: [FZU_W, 0],
     l12: 210.0, dx13: 0.0, dy13: -200.0, scale0: 1.0,
@@ -351,14 +410,39 @@ const PAPER_REF = {
       { id: 'P3', x: 15.00,  y: 35.00,  z: -15.60 },
     ],
   },
+  a4_2: {
+    p1: [0, 0],
+    p2: [FZU_W, 0],
+    l12: 210.0, dx13: 0.0, dy13: -200.0, scale0: 1.0,
+    fixedZDefault: -15.60,
+    labels: ['左上角', '右上角', '左下侧'],
+    file: '/points_a4_p2.json',
+    storage: 'vyper_bm_a4_2',
+    zStorage: 'vyper_fz_a4',
+    defaults: [
+      { id: 'P1', x: 15.00,  y: 235.00, z: -15.60 },
+      { id: 'P2', x: 225.00, y: 235.00, z: -15.60 },
+      { id: 'P3', x: 15.00,  y: 35.00,  z: -15.60 },
+    ],
+  },
 };
+
+function refKey(m = mode, f = face) { return `${m}_${f}`; }
+function getRef(m = mode, f = face) { return PAPER_REF[refKey(m, f)] || PAPER_REF[`${m}_1`]; }
+function curRef() { return getRef(mode, face); }
 
 // Workflow State: step 1=模式, 2=校准, 3=预览, 4=打印
 let step = 1;
 let mode = (() => { try { return localStorage.getItem('vyper_mode') || 'fzu'; } catch (e) { return 'fzu'; } })();
 let face = 1; // 1 = 第1面 (FZU左页), 2 = 第2面 (FZU右页)
-let calState = ['idle', 'idle', 'idle']; // 'idle' | 'pred' | 'done'
+const calStore = {
+  fzu_1: ['idle', 'idle', 'idle'],
+  fzu_2: ['idle', 'idle', 'idle'],
+  a4_1:  ['idle', 'idle', 'idle'],
+  a4_2:  ['idle', 'idle', 'idle'],
+};
 let calActive = 0;
+function curCalState() { return calStore[refKey()]; }
 
 let xyStep = 5, zStep = 0.5;
 let pos = { x: 0, y: 0, z: 0 };
@@ -368,51 +452,63 @@ let connState = '';
 let q = Promise.resolve();
 
 const bmStore = {
-  fzu: loadLocalBM('fzu'),
-  a4:  loadLocalBM('a4'),
+  fzu_1: loadLocalBM('fzu', 1),
+  fzu_2: loadLocalBM('fzu', 2),
+  a4_1:  loadLocalBM('a4', 1),
+  a4_2:  loadLocalBM('a4', 2),
 };
 const fixedZStore = {
   fzu: loadLocalFZ('fzu'),
   a4:  loadLocalFZ('a4'),
 };
 function loadLocalFZ(m) {
+  const ref = getRef(m, 1);
   try {
-    const s = localStorage.getItem(PAPER_REF[m].zStorage);
+    const s = localStorage.getItem(ref.zStorage);
     if (s !== null && !isNaN(parseFloat(s))) return parseFloat(s);
   } catch (e) {}
-  return PAPER_REF[m].fixedZDefault;
+  return ref.fixedZDefault;
 }
 function curFixedZ() { return fixedZStore[mode]; }
 function setFixedZ(v, sync = true) {
   const nv = round2(parseFloat(v));
   if (isNaN(nv)) return;
   fixedZStore[mode] = nv;
-  curBM().forEach(b => { b.z = nv; });
-  try { localStorage.setItem(PAPER_REF[mode].zStorage, String(nv)); } catch (e) {}
+  [1, 2].forEach(f => {
+    const bms = bmStore[refKey(mode, f)];
+    if (bms) bms.forEach(b => { b.z = nv; });
+  });
+  try { localStorage.setItem(getRef(mode, 1).zStorage, String(nv)); } catch (e) {}
   if (sync) saveBM();
 }
 function setFixedZFromCur() { setFixedZ(pos.z - 1.6); }
 function resetDefaults() {
-  const ref = PAPER_REF[mode];
-  bmStore[mode] = JSON.parse(JSON.stringify(ref.defaults));
+  const ref = curRef();
+  const k = refKey();
+  bmStore[k] = JSON.parse(JSON.stringify(ref.defaults));
   fixedZStore[mode] = ref.fixedZDefault;
-  calState = ['idle', 'idle', 'idle'];
+  [1, 2].forEach(f => {
+    const bms = bmStore[refKey(mode, f)];
+    if (bms) bms.forEach(b => { b.z = ref.fixedZDefault; });
+  });
+  calStore[k] = ['idle', 'idle', 'idle'];
   calActive = 0;
   target = null;
   try { localStorage.setItem(ref.zStorage, String(ref.fixedZDefault)); } catch (e) {}
   saveBM();
 }
-function loadLocalBM(m) {
+function loadLocalBM(m, f = 1) {
+  const ref = getRef(m, f);
   try {
-    const s = localStorage.getItem(PAPER_REF[m].storage);
+    const s = localStorage.getItem(ref.storage);
     if (s) {
       const arr = JSON.parse(s).filter(p => p.id !== 'C');
       if (arr.length >= 3) return arr.slice(0, 3);
     }
   } catch (e) {}
-  return JSON.parse(JSON.stringify(PAPER_REF[m].defaults));
+  return JSON.parse(JSON.stringify(ref.defaults));
 }
-function curBM() { return bmStore[mode]; }
+function curBM() { return bmStore[refKey()]; }
 
 const paperImgs = { L: new Image(), R: new Image() };
 paperImgs.L.onload = () => draw();
@@ -420,23 +516,27 @@ paperImgs.R.onload = () => draw();
 paperImgs.L.src = `${API}/fzu_l.png?v=3`;
 paperImgs.R.src = `${API}/fzu_r.png?v=3`;
 
-async function loadSharedBM(m) {
+async function loadSharedBM(m, f = 1) {
+  const ref = getRef(m, f);
+  const k = refKey(m, f);
   try {
-    const r = await fetch(`${API}${PAPER_REF[m].file}?_=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch(`${API}${ref.file}?_=${Date.now()}`, { cache: 'no-store' });
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data)) {
         const arr = data.filter(p => p.id !== 'C');
         if (arr.length >= 3) {
-          bmStore[m] = arr.slice(0, 3);
-          const fz = typeof arr[0].z === 'number' && !isNaN(arr[0].z) ? round2(arr[0].z) : PAPER_REF[m].fixedZDefault;
-          fixedZStore[m] = fz;
-          bmStore[m].forEach(b => { b.z = fz; });
-          try {
-            localStorage.setItem(PAPER_REF[m].storage, JSON.stringify(bmStore[m]));
-            localStorage.setItem(PAPER_REF[m].zStorage, String(fz));
-          } catch (e) {}
-          if (m === mode) { renderStage(); draw(); }
+          bmStore[k] = arr.slice(0, 3);
+          const hasZ = typeof arr[0].z === 'number' && !isNaN(arr[0].z);
+          if (f === 1 && hasZ) {
+            const fz = round2(arr[0].z);
+            fixedZStore[m] = fz;
+            try { localStorage.setItem(ref.zStorage, String(fz)); } catch (e) {}
+          }
+          const fzCur = fixedZStore[m];
+          bmStore[k].forEach(b => { b.z = fzCur; });
+          try { localStorage.setItem(ref.storage, JSON.stringify(bmStore[k])); } catch (e) {}
+          if (m === mode && f === face) { renderStage(); draw(); }
         }
       }
     }
@@ -444,7 +544,7 @@ async function loadSharedBM(m) {
 }
 
 async function saveBM() {
-  const ref = PAPER_REF[mode], list = curBM(), fz = curFixedZ();
+  const ref = curRef(), list = curBM(), fz = curFixedZ();
   list.forEach(b => { b.z = fz; });
   try {
     localStorage.setItem(ref.storage, JSON.stringify(list));
@@ -519,7 +619,7 @@ function round2(v) { return Math.round(v * 100) / 100; }
 
 // Deduce P2 & P3 XY only from P1 (Z is fixed and does NOT participate in calibration)
 function deducePoints(fromIdx) {
-  const ref = PAPER_REF[mode], bms = curBM(), fz = curFixedZ();
+  const ref = curRef(), bms = curBM(), fz = curFixedZ(), calState = curCalState();
   const p1 = bms[0];
   if (fromIdx === 0) {
     const dx12 = ref.l12 * ref.scale0;
@@ -563,18 +663,34 @@ function goBM(i) {
 function setBM(i) {
   const b = curBM()[i];
   b.x = pos.x; b.y = pos.y; b.z = curFixedZ();
-  calState[i] = 'done';
+  curCalState()[i] = 'done';
   deducePoints(i);
   if (i < 2) calActive = i + 1;
   target = null;
   saveBM();
 }
 
-/* ====== Print / Plot Preview & Live Streamer ====== */
+/* ====== Print / Plot Preview & Multi-File Queue ====== */
+let gcodeQueue = []; // { id, name, job, done }
+let queueIdx = -1;
+let queueSeq = 1;
 let gcodeJob = null;
 let gcodePct = 100, showTravel = false, playRaf = 0, playLast = 0;
 let stlModel = null;
 let stlView = { yaw: -0.68, pitch: 0.48, zoom: 1.0, dragging: false, lx: 0, ly: 0 };
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function nextPendingIdx(fromIdx = queueIdx) {
+  if (!gcodeQueue.length) return -1;
+  for (let i = fromIdx + 1; i < gcodeQueue.length; i++) {
+    if (!gcodeQueue[i].done) return i;
+  }
+  for (let i = 0; i <= fromIdx; i++) {
+    if (gcodeQueue[i] && !gcodeQueue[i].done) return i;
+  }
+  return -1;
+}
 
 let printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
 let wakeLock = null;
@@ -823,22 +939,74 @@ function togglePlay() {
   renderStage();
 }
 
-async function loadPreviewFile(file) {
-  if (!file) return;
-  const ext = file.name.split('.').pop().toLowerCase();
-  if (ext === 'stl') {
-    const m = parseSTL(await file.arrayBuffer(), file.name);
-    if (!m) return;
-    stopPlay(); gcodeJob = null; stlModel = m;
-    stlView = { yaw: -0.68, pitch: 0.48, zoom: 1.0, dragging: false, lx: 0, ly: 0 };
-  } else {
-    const job = parseGcode(await file.text(), file.name);
-    if (!job) return;
-    stopPlay(); stlModel = null; gcodeJob = job; gcodePct = 100;
-    printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+async function loadPreviewFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  let firstAdded = -1;
+  for (const file of files) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'stl') {
+      const m = parseSTL(await file.arrayBuffer(), file.name);
+      if (!m) continue;
+      stopPlay(); gcodeJob = null; queueIdx = -1; stlModel = m;
+      stlView = { yaw: -0.68, pitch: 0.48, zoom: 1.0, dragging: false, lx: 0, ly: 0 };
+    } else {
+      const job = parseGcode(await file.text(), file.name);
+      if (!job) continue;
+      gcodeQueue.push({ id: queueSeq++, name: file.name, job, done: false });
+      if (firstAdded < 0) firstAdded = gcodeQueue.length - 1;
+    }
   }
+  if (firstAdded >= 0) {
+    selectQueueItem(firstAdded, false);
+  }
+  document.getElementById('fileIn').value = '';
   if (step < 3) step = 3;
   renderAll();
+}
+
+function selectQueueItem(idx, rerender = true) {
+  if (idx < 0 || idx >= gcodeQueue.length) return;
+  stopPlay();
+  queueIdx = idx;
+  stlModel = null;
+  gcodeJob = gcodeQueue[idx].job;
+  gcodePct = 100;
+  printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  if (rerender) renderAll();
+}
+
+function removeQueueItem(idx, ev) {
+  if (ev) ev.stopPropagation();
+  if (idx < 0 || idx >= gcodeQueue.length) return;
+  gcodeQueue.splice(idx, 1);
+  if (!gcodeQueue.length) {
+    queueIdx = -1;
+    gcodeJob = null;
+    printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  } else if (queueIdx === idx) {
+    selectQueueItem(Math.min(idx, gcodeQueue.length - 1), false);
+  } else if (queueIdx > idx) {
+    queueIdx--;
+  }
+  renderAll();
+}
+
+function clearQueue() {
+  if (printState.running) return;
+  stopPlay();
+  gcodeQueue = [];
+  queueIdx = -1;
+  gcodeJob = null;
+  printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  renderAll();
+}
+
+function startPrintFromPreview() {
+  if (!gcodeJob || printState.running) return;
+  stopPlay();
+  step = 4;
+  startPrint();
 }
 
 async function syncPreview() {
@@ -908,6 +1076,7 @@ async function startPrint() {
       await txRetry(`G0 Z${(curFixedZ() + 10.0).toFixed(2)} F960`);
       await txRetry('M300 S1200 P120');
       printState.running = false; printState.done = true;
+      if (queueIdx >= 0 && gcodeQueue[queueIdx]) gcodeQueue[queueIdx].done = true;
       holdWakeLock(false);
       pushLiveState(false, true);
       renderAll();
@@ -932,16 +1101,22 @@ async function pausePrint() {
 
 function markFaceDone() {
   printState.running = false; printState.paused = false; printState.done = true;
+  if (queueIdx >= 0 && gcodeQueue[queueIdx]) gcodeQueue[queueIdx].done = true;
   renderAll();
 }
 
-function nextFaceCycle() {
-  face = face === 1 ? 2 : 1;
-  calState = ['idle', 'idle', 'idle'];
+function nextFaceCycle(flipFace = true) {
+  if (flipFace) face = face === 1 ? 2 : 1;
+  calStore[refKey()] = ['idle', 'idle', 'idle'];
   calActive = 0;
-  gcodeJob = null; stlModel = null; target = null;
-  printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
-  document.getElementById('fileIn').value = '';
+  target = null;
+  stlModel = null;
+  const nIdx = nextPendingIdx(queueIdx);
+  if (nIdx >= 0) {
+    selectQueueItem(nIdx, false);
+  } else {
+    printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  }
   step = 2;
   renderAll();
 }
@@ -959,20 +1134,22 @@ function goStep(s) {
 function selectMode(m) {
   mode = m;
   try { localStorage.setItem('vyper_mode', m); } catch (e) {}
-  calState = ['idle', 'idle', 'idle'];
   calActive = 0;
   renderAll();
+  loadSharedBM(m, face);
 }
 
 function selectFace(f) {
   face = f;
+  calActive = 0;
   renderAll();
+  loadSharedBM(mode, f);
 }
 
 function renderStepper() {
   const names = ['模式', '校准', '预览', '打印'];
-  const calReady = calState[0] === 'done';
-  const ctxText = `${mode === 'fzu' ? '福大' : 'A4'} · 第 ${face} 面`;
+  const calReady = curCalState()[0] === 'done';
+  const ctxText = `${mode === 'fzu' ? (face === 1 ? '福大·左页' : '福大·右页') : ('A4·第' + face + '面')}`;
   document.getElementById('stepper').innerHTML =
     names.map((n, idx) => {
       const s = idx + 1;
@@ -1054,7 +1231,7 @@ function renderStage() {
       </div>
     `;
   } else if (step === 2) {
-    const bms = curBM(), lbs = PAPER_REF[mode].labels;
+    const bms = curBM(), lbs = curRef().labels, calState = curCalState();
     const doneN = calState.filter(s => s === 'done').length;
     const nextPred = calState.findIndex(s => s === 'pred');
     const predBar = nextPred >= 0 ? `
@@ -1087,7 +1264,7 @@ function renderStage() {
         <div class="row-lbl">固定 Z</div>
         <input type="number" step="0.1" value="${curFixedZ().toFixed(2)}" onchange="setFixedZ(this.value)" title="固定落笔高度（不参与XY三点校准，可自由修改）">
         <button onclick="setFixedZFromCur()" title="以当前触纸Z再降1.6mm设为固定落笔高度">当前Z−1.6</button>
-        <button onclick="resetDefaults()" title="恢复默认三点XY与固定Z">恢复默认</button>
+        <button onclick="resetDefaults()" title="恢复当前面默认三点XY与固定Z">恢复默认</button>
       </div>
       <div class="step-row">
         <div class="row-lbl">XY</div>
@@ -1122,16 +1299,37 @@ function renderStage() {
       </div>
       <div class="cta-row split">
         <button onclick="goStep(1)">← 换模式</button>
-        <button class="inv" onclick="goStep(3)">校准完成 (${doneN}/3) →</button>
+        <button class="inv" onclick="goStep(3)">校准完成 (${doneN}/3) → 预览</button>
       </div>
     `;
   } else if (step === 3) {
+    const doneCount = gcodeQueue.filter(it => it.done).length;
     let body = `
       <button class="drop-btn" onclick="document.getElementById('fileIn').click()">
-        <b>${(gcodeJob || stlModel) ? '更换文件' : '上传打印文件'}</b>
-        <span>${(gcodeJob || stlModel) ? (gcodeJob ? gcodeJob.name : stlModel.name) : '.gcode / .stl · 支持拖入纸面'}</span>
+        <b>${gcodeQueue.length ? '添加 / 批量上传 G-code' : '上传打印文件（支持多选）'}</b>
+        <span>${gcodeQueue.length ? `已载入 ${gcodeQueue.length} 份 · 支持多选追加或拖入纸面` : '.gcode / .stl · 支持多选与拖入纸面'}</span>
       </button>
     `;
+    if (gcodeQueue.length) {
+      body += `
+        <div class="q-head">
+          <span>打印队列 (${doneCount}/${gcodeQueue.length} 已完成)</span>
+          <div class="q-acts">
+            <button onclick="clearQueue()">清空</button>
+          </div>
+        </div>
+        <div class="q-list">
+          ${gcodeQueue.map((it, i) => `
+            <div class="q-item ${i === queueIdx ? 'on' : ''} ${it.done ? 'done' : ''}" onclick="selectQueueItem(${i})">
+              <span class="q-idx">${String(i + 1).padStart(2, '0')}</span>
+              <span class="q-name" title="${esc(it.name)}">${esc(it.name)}</span>
+              <span class="q-meta">${it.done ? '✓' : (i === queueIdx ? '当前' : it.job.strokeCount + '段')}</span>
+              <button class="q-del" onclick="removeQueueItem(${i}, event)" title="移除">×</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
     if (gcodeJob) {
       const b = gcodeJob.bbox;
       body += `
@@ -1163,8 +1361,8 @@ function renderStage() {
     }
     body += `
       <div class="cta-row split">
-        <button onclick="goStep(2)">← 重新校准</button>
-        <button class="inv" ${gcodeJob ? '' : 'disabled'} onclick="goStep(4)">确认，开始打印 →</button>
+        <button onclick="goStep(2)">← 返回校准</button>
+        <button class="inv" ${gcodeJob ? '' : 'disabled'} onclick="startPrintFromPreview()">开始打印 →</button>
       </div>
     `;
     el.innerHTML = body;
@@ -1197,19 +1395,25 @@ function renderStage() {
     const total = gcodeJob ? gcodeJob.execLines.length : 1;
     const pct = gcodeJob ? Math.min(100, Math.round((printState.lineIdx / total) * 100)) : 0;
     if (printState.done) {
-      const nextFace = face === 1 ? 2 : 1;
+      const nIdx = nextPendingIdx(queueIdx);
+      const nextItem = nIdx >= 0 ? gcodeQueue[nIdx] : null;
+      const doneCount = gcodeQueue.filter(it => it.done).length;
+      const ctaText = nextItem
+        ? `翻面 / 换纸 · 校准下一份（${esc(nextItem.name)}）→`
+        : (face === 1 ? '已翻至第 2 面 · 开始校准 →' : '已换新纸 · 进入第 1 面校准 →');
       el.innerHTML = `
         <div class="flip-box">
-          <b>第 ${face} 面已完成</b>
-          <p>请抬笔让位，取出纸张并重新固定${face === 1 ? '第二面' : '新一页'}，然后进入下一轮三点校准。</p>
+          <b>第 ${face} 面已完成${gcodeQueue.length > 1 ? ` · 队列 ${doneCount}/${gcodeQueue.length}` : ''}</b>
+          <p>${nextItem ? `下一份待打：${esc(nextItem.name)}。先让位取纸并重新固定，然后进入校准 → 预览。` : `请抬笔让位，取出纸张并重新固定${face === 1 ? '第二面' : '新一页'}，然后进入下一轮校准。`}</p>
         </div>
         <div class="util-grid">
           <button onclick="parkForFlip()">让位取纸</button>
           <button onclick="quickZ(10)">再抬笔</button>
           <button class="stop" onclick="estop()">STOP</button>
         </div>
-        <div class="cta-row">
-          <button class="inv" onclick="nextFaceCycle()">${face === 1 ? '已翻至第 2 面 · 开始校准 →' : '已换新纸 · 进入第 1 面校准 →'}</button>
+        <div class="cta-row split">
+          <button onclick="goStep(3)">返回预览队列</button>
+          <button class="inv" onclick="nextFaceCycle(true)">${ctaText}</button>
         </div>
       `;
     } else {
@@ -1222,7 +1426,7 @@ function renderStage() {
           <div class="prog-track"><div id="prFill" class="prog-fill" style="width:${pct}%"></div></div>
         </div>
         <div class="meta-list">
-          <div class="meta-row"><b>文件</b><span>${gcodeJob ? gcodeJob.name : '—'}</span></div>
+          <div class="meta-row"><b>文件</b><span>${gcodeJob ? esc(gcodeJob.name) : '—'}${gcodeQueue.length > 1 && queueIdx >= 0 ? ` (${queueIdx + 1}/${gcodeQueue.length})` : ''}</span></div>
           <div class="meta-row"><b>当前</b><span>${mode === 'fzu' ? (face === 1 ? '福大 · 左页' : '福大 · 右页') : ('A4 · 第 ' + face + ' 面')}</span></div>
         </div>
         <div class="print-acts">
@@ -1232,8 +1436,9 @@ function renderStage() {
           <button onclick="markFaceDone()" ${printState.running ? 'disabled' : ''}>本面完成</button>
           <button class="stop" onclick="estop()">STOP</button>
         </div>
-        <div class="cta-row">
-          <button onclick="goStep(3)" ${printState.running ? 'disabled' : ''}>← 返回更换文件</button>
+        <div class="cta-row split">
+          <button onclick="goStep(2)" ${printState.running ? 'disabled' : ''}>← 返回校准</button>
+          <button onclick="goStep(3)" ${printState.running ? 'disabled' : ''}>返回预览队列</button>
         </div>
       `;
     }
@@ -1283,7 +1488,7 @@ function syncCanvas() {
 }
 
 function getPaperBasis() {
-  const ref = PAPER_REF[mode], bms = curBM();
+  const ref = curRef(), bms = curBM();
   let p1 = bms[0], p2 = bms[1];
   if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 30) { p1 = ref.defaults[0]; p2 = ref.defaults[1]; }
   const du = ref.p2[0] - ref.p1[0];
@@ -1408,6 +1613,7 @@ function draw() {
 
   // Calibration points shown cleanly during Step 2
   if (step === 2) {
+    const calState = curCalState();
     curBM().forEach((b, i) => {
       const [bx, by] = toPx(b.x, b.y);
       if (bx < -10 || bx > W + 10 || by < -10 || by > H + 10) return;
@@ -1471,13 +1677,13 @@ cv.addEventListener('wheel', e => {
 }, { passive: false });
 cv.addEventListener('dblclick', () => { if (stlModel) setStlView(-0.68, 0.48); });
 
-document.getElementById('fileIn').addEventListener('change', e => loadPreviewFile(e.target.files[0]));
+document.getElementById('fileIn').addEventListener('change', e => loadPreviewFiles(e.target.files));
 const bedBox = document.getElementById('bedBox');
 bedBox.addEventListener('dragover', e => { e.preventDefault(); bedBox.classList.add('drag'); });
 bedBox.addEventListener('dragleave', () => bedBox.classList.remove('drag'));
 bedBox.addEventListener('drop', e => {
   e.preventDefault(); bedBox.classList.remove('drag');
-  if (e.dataTransfer.files && e.dataTransfer.files[0]) loadPreviewFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer.files && e.dataTransfer.files.length) loadPreviewFiles(e.dataTransfer.files);
 });
 
 window.addEventListener('keydown', e => {
@@ -1496,7 +1702,8 @@ window.addEventListener('keydown', e => {
 renderAll();
 (async () => {
   const isLive = await pollLiveState();
-  await loadSharedBM('fzu');
+  await loadSharedBM('fzu', 1);
+  await loadSharedBM('fzu', 2);
   if (!isLive) refresh();
 })();
 setInterval(() => { pollLiveState(); }, 3500);
