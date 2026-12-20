@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "description": "Anycubic Vyper 写字机前端默认配置（用户可在界面自由修改并支持一键恢复默认）",
+  "editable_by_user": true,
+  "connection": {
+    "mode": "wifi",
+    "wifi_host": "192.168.3.227",
+    "wifi_port": 8888,
+    "baud": 115200,
+    "pipeline": 4
+  },
+  "z_axis": {
+    "mode": "fixed",
+    "participate_in_xy_calibration": false,
+    "allow_g28_z": false,
+    "fixed_z_down_mm": -15.6,
+    "short_lift_mm": 3.0,
+    "normal_lift_mm": 3.4,
+    "long_lift_mm": 4.2,
+    "finish_lift_mm": 10.0
+  },
+  "motion": {
+    "home_xy_before_plot": true,
+    "draw_speed_mm_min": 3200,
+    "travel_speed_mm_min": 4800,
+    "z_speed_mm_min": 960,
+    "accel_x": 1000,
+    "accel_y": 800,
+    "accel_z": 150
+  },
+  "paper_calibration": {
+    "template_id": "fzu_lab_report_a3",
+    "landmarks_template_mm": {
+      "p1_major_left": [19.7, 211.7],
+      "p2_name_right": [200.2, 211.7],
+      "p3_principle_left": [23.4, 130.5]
+    },
+    "landmarks_machine_mm": {
+      "p1_major_left": [16.3, 188.0],
+      "p2_name_right": [179.8, 188.0],
+      "p3_principle_left": [18.8, 114.0]
+    },
+    "scale_x": 0.90582,
+    "scale_y": 0.91133,
+    "xy_offset_mm": [0.0, 0.0],
+    "affine_xy_3x2": [
+      [0.9058171745152355, 1.419665805714486e-16],
+      [0.010486743173723778, 0.9113300492610837],
+      [-3.764641867827462, -4.928571428571437]
+    ]
+  },
+  "handwriting": {
+    "preset": "pen",
+    "pen_tip_mm": 0.5,
+    "body_font_mm": 6.0,
+    "line_pitch_mm": 8.6,
+    "aspect_x": 1.04,
+    "humanize": 0.52,
+    "typos_per_page": 2,
+    "ligature_prob": 0.0,
+    "same_char_variation": {
+      "warp_amp": 0.056,
+      "aspect_jitter": 0.085,
+      "stroke_len_jitter": 0.085,
+      "stroke_rot_deg": 3.2,
+      "stroke_shift": 0.02
+    }
+  }
+}

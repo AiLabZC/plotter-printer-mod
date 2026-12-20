@@ -1,0 +1,18 @@
+{
+  "subject": "计算机网络",
+  "major": "计算机科学与技术",
+  "grade": "2024",
+  "student_id": "",
+  "class_name": "",
+  "group": "",
+  "name": "崔良睿海",
+  "year": "2026",
+  "month": "12",
+  "day": "19",
+  "partner": "",
+  "title": "实验7 故障排查 (H3C)",
+  "purpose": "1. 掌握 H3C 企业多区域网络分层排错流程与诊断命令；\n2. 排查修复 VLAN、STP、VRRP、RIPv2、OSPF 及 ACL 故障。",
+  "instruments": "PC 机一台、H3C Cloud Lab (HCL) 仿真平台（路由器 RTA/RTB/RT1/RT2/RT3、三层交换机 SWA/SWB/SWC、接入 SW1/SW2 及终端）。",
+  "principle": "采用自底向上分层排错，常用 H3C 诊断命令：\n1. 状态: ping、display interface brief、display ip interface brief、\n   display stp brief、display ip routing-table、display vrrp verbose、\n   display acl all、display current-configuration、display this。\n2. 跟踪: 三层设备配 ip ttl-expires enable、ip unreachables enable 后 tracert。",
+  "right_page": "一、分层排错与完整 H3C 配置/修复命令\n1. 物理接口与链路排查 (所有交换机/路由器):\n   display interface brief / display ip interface brief\n   sys -> int G1/0/x -> undo shutdown -> ip add <IP> <掩码>\n2. 二层 VLAN 与 Trunk/Access 修复 (SW1/SW2/SWA/SWB/SWC):\n   display vlan / display this\n   sys -> vlan 10 / 20 / 30\n   int G1/0/x -> port link-type access -> port access vlan 10\n   int G1/0/y -> port link-type trunk -> port trunk permit vlan 10 20 30\n3. 生成树 STP 防环与根桥修复 (SWA/SWB/SW1/SW2):\n   display stp brief\n   sys -> stp global enable -> stp mode rstp\n   [SWA] stp root primary  /  [SWB] stp root secondary\n   [SW1/2接入] int G1/0/x -> stp edged-port\n4. 网关与 VRRP 冗余修复 (SWA/SWB/SWC):\n   display vrrp verbose\n   int Vlan-interface 10 -> ip add 10.0.10.252 24\n   vrrp vrid 10 virtual-ip 10.0.10.254 -> vrrp vrid 10 priority 120\n   vrrp vrid 10 preempt-mode  (VLAN 20/30 同理配置 .254)\n5. 私网1 RIPv2 路由修复 (SWA/SWB/RTA):\n   display ip routing-table / display rip 1 route\n   sys -> rip 1 -> version 2 -> undo summary\n   network 10.0.0.0 -> network <互联主类网段>\n   [RTA] rip 1 -> import-route ospf 1 (或 default-route originate)\n6. 公网 OSPF Area 0 修复 (RTA/RT1/RT2/RT3/RTB):\n   display ospf peer brief / display ip routing-table\n   sys -> ospf 1 router-id 11.11.11.11 -> area 0\n   network <链路网段> <反掩码>  (RT1:1.1.1.1 RT2:2.2.2.2 RT3:3.3.3.3)\n   [RTA] import-route rip 1  /  [RTB] import-route direct\n7. ACL 过滤排查修复 (RTA/RTB/SWA/SWC):\n   display acl all / display current-configuration\n   acl advanced 3000 -> undo rule <错误序号> (或 rule permit ip)\n   int G0/x -> undo packet-filter 3000 inbound\n8. Tracert 预配置与最终验收 (全部三层设备):\n   sys -> ip ttl-expires enable -> ip unreachables enable\n   ping 10.0.10.1 / ping 10.0.20.1 / tracert <目的IP> -> save force"
+}
