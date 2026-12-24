@@ -1,0 +1,54 @@
+{
+  "version": "v6-zerohook-thickthin",
+  "description": "Vyper 硬弹簧 0.5mm 中性笔实测标定配置：零翘尾回锋卸弹簧 + 重按慢行/极细游丝粗细反差 + 床面微斜补偿",
+  "bed_plane": {
+    "enabled": true,
+    "ref_x": 105.0,
+    "ref_y": 120.0,
+    "z_touch_ref": -13.62,
+    "slope_x_per_mm": -0.0010,
+    "slope_y_per_mm": -0.0022,
+    "note": "2026-12-24 四角微探针实测拟合（12/12 不等式通过；slope_x 微调 -0.0012→-0.0010 改善左侧出墨均匀性）：中心 (105,120) 临界触纸 -13.62mm"
+  },
+  "gel_pen_pressure": {
+    "z_qiansi_offset": -0.08,
+    "z_light_offset": -0.15,
+    "z_med_offset": -0.25,
+    "z_heavy_offset": -0.33,
+    "z_swell_offset": -0.37,
+    "z_exit_offset": 0.28,
+    "z_lift_clear": 3.00,
+    "z_min_clamp": -15.20,
+    "feed_heavy": 640.0,
+    "feed_med": 960.0,
+    "feed_qiansi": 2400.0,
+    "feed_exit": 3500.0,
+    "feed_z": 700.0,
+    "feed_travel": 4200.0
+  },
+  "zero_hook_unload": {
+    "enabled": true,
+    "rebound_mm": 0.20,
+    "y_cancel_mm": -0.04,
+    "unload_z_offset": 0.35,
+    "unload_feed": 900.0,
+    "sync_m400": true,
+    "note": "Round 2 实测加压降速（med -0.25/F960, heavy -0.33/F640, qiansi -0.08/F2400），消除 v8·2026 与左侧虚墨；回锋 0.20mm + 空中卸弹簧 +0.35mm 保持零翘尾"
+  },
+  "calligraphy_style": {
+    "kant_deg": 9.0,
+    "tighten_core": 0.12,
+    "resample_mm": 0.65,
+    "default_char_h_mm": 9.5,
+    "compact_char_h_mm": 7.5,
+    "pitch_ratio": 0.93
+  },
+  "camera_offset": {
+    "x_cam_minus_x_pen": 37.0,
+    "y_cam_minus_y_pen": 0.0,
+    "rotate_deg": 270,
+    "overview_z_mm": 125.0,
+    "wide_overview_z_mm": 185.0,
+    "overview_note": "openaicam 固定焦距镜头无对焦控制；Z=45/65 失焦，Z=105~145 最清晰（Z=125 峰值锐度 3.29px/mm）；Z=185 (X_pen=65, Y_pen=170) 可一帧完整无裁切总览整张 A4 纸"
+  }
+}

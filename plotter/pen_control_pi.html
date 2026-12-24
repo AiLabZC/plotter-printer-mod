@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VYPER</title>
+<style>
+  :root {
+    --bg: #f4f4f0;
+    --surface: #ffffff;
+    --ink: #111111;
+    --mid: #6b6b66;
+    --muted: #a0a099;
+    --line: #d4d4ce;
+    --line-strong: #111111;
+    --red: #e1251b;
+    --ok: #16803c;
+    --pen: #143875;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--ink);
+    font-family: "Helvetica Neue", Helvetica, Arial, -apple-system, "PingFang SC", sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell {
+    max-width: 960px; margin: 0 auto; padding: 14px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+
+  /* Slim Swiss 4-Step Workflow Strip */
+  .stepper {
+    display: grid; grid-template-columns: repeat(4, 1fr) auto auto auto;
+    background: var(--surface); border: 1px solid var(--line-strong);
+  }
+  .stepper button.st {
+    border: none; border-right: 1px solid var(--line);
+    padding: 10px 12px; text-align: left;
+    display: flex; align-items: center; gap: 7px;
+    background: var(--surface); color: var(--muted);
+    font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+  }
+  .stepper button.st i {
+    font-style: normal; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px; opacity: 0.7;
+  }
+  .stepper button.st.done { color: var(--ink); }
+  .stepper button.st.on { background: var(--ink); color: #fff; }
+  .stepper button.st.on i { opacity: 0.75; }
+  .stepper button.st:disabled { opacity: 0.35; cursor: default; }
+  .ctx-tag {
+    display: flex; align-items: center; gap: 7px; padding: 0 14px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--ink);
+    background: #fafaf7; white-space: nowrap;
+  }
+
+  .main {
+    display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 12px; align-items: start;
+  }
+  .panel { background: var(--surface); border: 1px solid var(--line-strong); }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+
+  button {
+    appearance: none; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 0;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    letter-spacing: 0.04em; cursor: pointer;
+    user-select: none; touch-action: manipulation;
+    transition: background 0.08s, color 0.08s;
+  }
+  button:hover { background: #ecece6; }
+  button:active { background: var(--ink); color: #fff; }
+  button.inv { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.inv:hover { background: #2b2b2b; }
+  button.stop { background: var(--red); color: #fff; border-color: var(--red); font-weight: 700; }
+  button.stop:hover { background: #c51d14; }
+  button:disabled { opacity: 0.35; cursor: default; }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mid); display: inline-block; flex: none; }
+  .dot.ok { background: var(--ok); }
+  .dot.err { background: var(--red); }
+
+  /* Left: Pure Real Paper Canvas */
+  .bed-box { padding: 0; position: relative; background: #ffffff; }
+  .bed-box.drag { outline: 2px dashed var(--ink); outline-offset: -6px; }
+  canvas#bed {
+    width: 100%; aspect-ratio: 512 / 724; display: block;
+    background: #ffffff; cursor: crosshair; touch-action: none;
+  }
+  canvas#bed.orbit { cursor: grab; aspect-ratio: 1 / 1; background: #f4f4f0; }
+  canvas#bed.orbit:active { cursor: grabbing; }
+
+  .bed-foot {
+    display: grid; grid-template-columns: 1fr auto auto auto; align-items: stretch;
+    border-top: 1px solid var(--line);
+  }
+  .bed-foot.view-only { grid-template-columns: 1fr; }
+  .bed-coord {
+    padding: 9px 12px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; color: var(--mid); display: flex; align-items: center; gap: 7px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  .chk {
+    display: flex; align-items: center; gap: 5px; padding: 0 10px;
+    border-left: 1px solid var(--line); font-size: 11px; cursor: pointer; user-select: none;
+  }
+  .chk input { accent-color: var(--ink); margin: 0; }
+  .bed-foot button { border: none; border-left: 1px solid var(--line-strong); padding: 0 16px; }
+
+  /* Step 1: Mode Selection */
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .mode-card {
+    border: none; border-right: 1px solid var(--line);
+    padding: 26px 16px; text-align: left;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .mode-card:last-child { border-right: none; }
+  .mode-card b { font-size: 15px; letter-spacing: 0.04em; }
+  .mode-card span {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; color: var(--mid); font-weight: 400;
+  }
+  .mode-card.on { background: var(--ink); color: #fff; }
+  .mode-card.on span { color: #c4c4be; }
+
+  .face-row { display: grid; grid-template-columns: 64px 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .brush-row { display: grid; grid-template-columns: 64px 1fr 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .brush-row button { border: none; border-right: 1px solid var(--line); padding: 9px 4px; font-size: 11px; }
+  .brush-row button:last-child { border-right: none; }
+  .brush-row button.on { background: var(--ink); color: #fff; }
+  .row-lbl {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--mid);
+    border-right: 1px solid var(--line); background: #fafaf7;
+  }
+  .face-row button { border: none; border-right: 1px solid var(--line); padding: 11px 0; font-size: 12px; }
+  .face-row button:last-child { border-right: none; }
+  .face-row button.on { background: var(--ink); color: #fff; }
+
+  .cta-row { display: grid; grid-template-columns: 1fr; }
+  .cta-row.split { grid-template-columns: 1fr 1.6fr; }
+  .cta-row button {
+    border: none; border-right: 1px solid var(--line);
+    padding: 13px 16px; font-size: 12px; letter-spacing: 0.08em;
+  }
+  .cta-row button:last-child { border-right: none; }
+
+  /* Step 2: Calibration + Minimal Jog */
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+  .preset { display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+  .preset:last-child { border-right: none; }
+  .preset button.go {
+    border: none; border-bottom: 1px solid var(--line);
+    padding: 10px 8px; text-align: left;
+  }
+  .preset button.go.active { background: #f2f2ec; }
+  .preset button.go b {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; letter-spacing: 0.04em;
+  }
+  .preset button.go b em { font-style: normal; color: var(--ok); font-size: 10px; }
+  .preset button.go b em.pred { color: var(--mid); font-weight: 600; }
+  .preset button.go span {
+    display: block; margin-top: 3px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; color: var(--mid);
+  }
+  .preset button.set {
+    border: none; padding: 7px; font-size: 10px; letter-spacing: 0.08em;
+    color: var(--ink); background: #fafaf7;
+  }
+  .preset button.set.done { color: var(--ok); }
+  .preset button.set:hover { background: #ecece6; }
+
+  .deduce-row {
+    display: grid; grid-template-columns: 1fr; border-bottom: 1px solid var(--line);
+  }
+  .deduce-row button {
+    border: none; padding: 10px 14px; font-size: 12px; letter-spacing: 0.06em;
+    background: #fafaf7; color: var(--ink);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .deduce-row button span {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; color: var(--mid);
+  }
+  .deduce-row button:hover { background: #ecece6; }
+
+  .fz-row {
+    display: grid; grid-template-columns: 56px 1fr auto auto; border-bottom: 1px solid var(--line);
+    background: #fafaf7; align-items: stretch;
+  }
+  .fz-row input {
+    border: none; border-right: 1px solid var(--line); background: var(--surface);
+    padding: 8px 10px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px; font-weight: 600; color: var(--ink); width: 100%; min-width: 0;
+    outline: none;
+  }
+  .fz-row button {
+    border: none; border-right: 1px solid var(--line); padding: 0 10px;
+    font-size: 11px; letter-spacing: 0.04em; background: #fafaf7; white-space: nowrap;
+  }
+  .fz-row button:last-child { border-right: none; }
+  .fz-row button:hover { background: #ecece6; }
+
+  .step-row { display: grid; grid-template-columns: 38px repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+  .step-row button {
+    border: none; border-right: 1px solid var(--line); padding: 8px 0;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px;
+  }
+  .step-row button:last-child { border-right: none; }
+  .step-row button.on { background: var(--ink); color: #fff; }
+
+  .jog-wrap { display: grid; grid-template-columns: 3fr 1px 1.15fr; border-bottom: 1px solid var(--line); }
+  .inline-cam-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 12px; border-bottom: 1px solid var(--line); background: #fafaf7;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--mid);
+  }
+  .inline-cam-head .acts { display: flex; gap: 6px; align-items: center; }
+  .inline-cam-head button, .inline-cam-head a {
+    border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+    padding: 2px 7px; font-size: 10px; text-decoration: none; cursor: pointer;
+  }
+  .inline-cam-box {
+    position: relative; width: 100%; height: 220px; background: #111;
+    overflow: hidden; border-bottom: 1px solid var(--line);
+    container-type: size; display: flex; align-items: center; justify-content: center;
+  }
+  .inline-cam-box.off { display: none; }
+  .inline-cam-box img {
+    width: 100cqh; height: 100cqw; flex: none; transform: rotate(270deg);
+    object-fit: contain; display: block; background: #000;
+  }
+  .inline-cam-cross { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .inline-cam-cross.on { display: block; }
+  .inline-cam-cross::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,64,64,0.72); }
+  .inline-cam-cross::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: rgba(255,64,64,0.72); }
+  .vdiv { background: var(--line-strong); }
+  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .dpad button, .dpad .gap {
+    height: 58px; border: none;
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    font-size: 17px;
+  }
+  .dpad > :nth-child(3n) { border-right: none; }
+  .dpad > :nth-child(n+7) { border-bottom: none; }
+  .dpad .gap { background: #fafaf7; }
+
+  .zcol { display: grid; grid-template-rows: 1fr 1fr; }
+  .zcol button { border: none; border-bottom: 1px solid var(--line); font-size: 14px; letter-spacing: 0.06em; }
+  .zcol button:last-child { border-bottom: none; }
+
+  .util-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+  .util-grid button { height: 40px; border: none; border-right: 1px solid var(--line); font-size: 12px; letter-spacing: 0.08em; }
+  .util-grid button:last-child { border-right: none; }
+
+  /* Step 3: Upload & Preview */
+  .drop-btn {
+    width: 100%; border: none; border-bottom: 1px solid var(--line);
+    padding: 18px 16px; text-align: center; background: #fafaf7;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .drop-btn b { font-size: 13px; letter-spacing: 0.06em; }
+  .drop-btn span { font-size: 11px; color: var(--mid); font-weight: 400; font-family: ui-monospace, monospace; }
+
+  .q-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 12px; border-bottom: 1px solid var(--line); background: #fafaf7;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: var(--mid);
+  }
+  .q-head .q-acts { display: flex; gap: 10px; align-items: center; }
+  .q-head button {
+    border: none; background: transparent; padding: 2px 4px;
+    font-size: 10px; letter-spacing: 0.06em; color: var(--mid);
+  }
+  .q-head button:hover { color: var(--ink); background: transparent; }
+  .q-list {
+    max-height: 196px; overflow-y: auto; border-bottom: 1px solid var(--line);
+  }
+  .q-item {
+    display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center;
+    gap: 8px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--line);
+    cursor: pointer; background: var(--surface); font-size: 12px;
+  }
+  .q-item:last-child { border-bottom: none; }
+  .q-item:hover { background: #f4f4ee; }
+  .q-item.on { background: var(--ink); color: #fff; }
+  .q-item.done .q-name { color: var(--mid); }
+  .q-item.on.done .q-name { color: #d6d6d0; }
+  .q-idx {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px; opacity: 0.65;
+  }
+  .q-name {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600;
+  }
+  .q-meta {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10px;
+    color: var(--mid); white-space: nowrap;
+  }
+  .q-item.on .q-meta { color: #c4c4be; }
+  .q-item.done .q-meta { color: var(--ok); font-weight: 700; }
+  .q-item.on.done .q-meta { color: #86efac; }
+  .q-del {
+    border: none; background: transparent; color: inherit; opacity: 0.45;
+    padding: 2px 6px; font-size: 13px; line-height: 1;
+  }
+  .q-del:hover { opacity: 1; background: rgba(225,37,27,0.12); color: var(--red); }
+  .q-item.on .q-del:hover { background: rgba(255,255,255,0.18); color: #fff; }
+
+  .meta-list { border-bottom: 1px solid var(--line); }
+  .meta-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 14px; border-bottom: 1px solid var(--line);
+    font-size: 12px;
+  }
+  .meta-row:last-child { border-bottom: none; }
+  .meta-row b { font-size: 10px; letter-spacing: 0.1em; color: var(--mid); font-weight: 700; }
+  .meta-row span { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; }
+  .meta-row span.warn { color: var(--red); font-weight: 700; }
+
+  .prev-ctrl {
+    display: flex; align-items: stretch; border-bottom: 1px solid var(--line);
+    background: #fafaf7;
+  }
+  .prev-ctrl button {
+    border: none; border-right: 1px solid var(--line); padding: 9px 11px;
+    font-size: 11px; background: transparent;
+  }
+  .prev-ctrl button:last-child { border-right: none; border-left: 1px solid var(--line); }
+  .prev-ctrl button.on { background: var(--ink); color: #fff; }
+  .prev-ctrl .mid {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+    font-family: ui-monospace, monospace; font-size: 11px; color: var(--mid);
+  }
+  .prev-ctrl input[type="range"] { flex: 1; min-width: 50px; accent-color: var(--ink); margin: 0; cursor: pointer; }
+
+  /* Step 4: Print & Flip Loop */
+  .prog-box { padding: 20px 16px; border-bottom: 1px solid var(--line); }
+  .prog-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-variant-numeric: tabular-nums; margin-bottom: 10px;
+  }
+  .prog-top b { font-size: 32px; font-weight: 700; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .prog-top span { font-size: 11px; color: var(--mid); font-family: ui-monospace, monospace; }
+  .prog-track { height: 4px; background: #e6e6e0; width: 100%; }
+  .prog-fill { height: 100%; background: var(--ink); width: 0%; transition: width 0.12s linear; }
+
+  .flip-box {
+    padding: 18px 16px; border-bottom: 1px solid var(--line); background: #fafaf7;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .flip-box b { font-size: 14px; letter-spacing: 0.04em; }
+  .flip-box p { margin: 0; font-size: 12px; color: var(--mid); line-height: 1.5; }
+
+  .print-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .print-acts button { border: none; border-right: 1px solid var(--line); padding: 13px 0; font-size: 12px; letter-spacing: 0.08em; }
+  .print-acts button:last-child { border-right: none; }
+
+  @media (max-width: 780px) {
+    .shell { padding: 8px; gap: 8px; }
+    .stepper { grid-template-columns: repeat(4, 1fr); }
+    .stepper a {grid-column: span 2;text-align:center;}
+    .ctx-tag { display: none; }
+    .stepper button.st { padding: 9px 6px; justify-content: center; gap: 4px; font-size: 11px; }
+    .main { grid-template-columns: 1fr; gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div id="stepper" class="stepper"></div>
+
+  <div class="main">
+    <!-- Left: Pure Real Paper + Live Pen + Preview/Print Overlay -->
+    <div class="panel">
+      <div id="bedBox" class="bed-box"><canvas id="bed" width="512" height="724"></canvas></div>
+      <input id="fileIn" type="file" accept=".gcode,.gc,.g,.nc,.stl" multiple style="display:none">
+      <div id="bedFoot" class="bed-foot"></div>
+    </div>
+
+    <!-- Right: Current Workflow Step Console -->
+    <div id="stage" class="panel"></div>
+  </div>
+</div>
+
+<script>
+const API = (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ? 'http://192.168.1.107' : '';
+const BED = 245;
+const XYS = [1, 5, 10, 30];
+const ZS  = [0.2, 0.5, 1, 5];
+
+const FZU_W = 512, FZU_H = 724;
+const PAPER_REF = {
+  fzu_1: {
+    p1: [(19.7 / 210) * FZU_W,  (1 - 211.7 / 297) * FZU_H],
+    p2: [(200.2 / 210) * FZU_W, (1 - 211.7 / 297) * FZU_H],
+    l12: 180.5, dx13: 3.7, dy13: -81.2, scale0: 0.90582,
+    fixedZDefault: -2.00,
+    labels: ['专业左', '姓名右', '原理左'],
+    file: '/points.json',
+    storage: 'vyper_bm_fzu',
+    zStorage: 'vyper_fz_fzu',
+    defaults: [
+      { id: 'P1', x: 16.30,  y: 188.00, z: -2.00 },
+      { id: 'P2', x: 179.80, y: 188.00, z: -2.00 },
+      { id: 'P3', x: 18.80,  y: 114.00, z: -2.00 },
+    ],
+  },
+  fzu_2: {
+    p1: [0, 0],
+    p2: [FZU_W, 0],
+    l12: 210.0, dx13: 0.0, dy13: -200.0, scale0: 1.0,
+    fixedZDefault: -2.00,
+    labels: ['左上角', '右上角', '左下侧'],
+    file: '/points_fzu_p2.json',
+    storage: 'vyper_bm_fzu_2',
+    zStorage: 'vyper_fz_fzu',
+    defaults: [
+      { id: 'P1', x: 15.00,  y: 235.00, z: -2.00 },
+      { id: 'P2', x: 225.00, y: 235.00, z: -2.00 },
+      { id: 'P3', x: 15.00,  y: 35.00,  z: -2.00 },
+    ],
+  },
+  a4_1: {
+    p1: [0, 0],
+    p2: [FZU_W, 0],
+    l12: 210.0, dx13: 0.0, dy13: -200.0, scale0: 1.0,
+    fixedZDefault: -2.00,
+    labels: ['左上角', '右上角', '左下侧'],
+    file: '/points_a4.json',
+    storage: 'vyper_bm_a4',
+    zStorage: 'vyper_fz_a4',
+    defaults: [
+      { id: 'P1', x: 15.00,  y: 235.00, z: -2.00 },
+      { id: 'P2', x: 225.00, y: 235.00, z: -2.00 },
+      { id: 'P3', x: 15.00,  y: 35.00,  z: -2.00 },
+    ],
+  },
+  a4_2: {
+    p1: [0, 0],
+    p2: [FZU_W, 0],
+    l12: 210.0, dx13: 0.0, dy13: -200.0, scale0: 1.0,
+    fixedZDefault: -2.00,
+    labels: ['左上角', '右上角', '左下侧'],
+    file: '/points_a4_p2.json',
+    storage: 'vyper_bm_a4_2',
+    zStorage: 'vyper_fz_a4',
+    defaults: [
+      { id: 'P1', x: 15.00,  y: 235.00, z: -2.00 },
+      { id: 'P2', x: 225.00, y: 235.00, z: -2.00 },
+      { id: 'P3', x: 15.00,  y: 35.00,  z: -2.00 },
+    ],
+  },
+};
+
+function refKey(m = mode, f = face) { return `${m}_${f}`; }
+function getRef(m = mode, f = face) { return PAPER_REF[refKey(m, f)] || PAPER_REF[`${m}_1`]; }
+function curRef() { return getRef(mode, face); }
+
+// Workflow State: step 1=模式, 2=校准, 3=预览, 4=打印
+let step = 1;
+let mode = (() => { try { return localStorage.getItem('vyper_mode') || 'fzu'; } catch (e) { return 'fzu'; } })();
+let brushMode = (() => { try { return localStorage.getItem('vyper_brush') || 'off'; } catch (e) { return 'off'; } })();
+function setBrushMode(m) {
+  brushMode = m;
+  try { localStorage.setItem('vyper_brush', m); } catch (e) {}
+  renderStage();
+}
+let face = 1; // 1 = 第1面 (FZU左页), 2 = 第2面 (FZU右页)
+const calStore = {
+  fzu_1: ['idle', 'idle', 'idle'],
+  fzu_2: ['idle', 'idle', 'idle'],
+  a4_1:  ['idle', 'idle', 'idle'],
+  a4_2:  ['idle', 'idle', 'idle'],
+};
+let calActive = 0;
+function curCalState() { return calStore[refKey()]; }
+
+let xyStep = 5, zStep = 0.5;
+let inlineCamOn = true, inlineCamCross = true;
+function toggleInlineCam() { inlineCamOn = !inlineCamOn; renderStage(); }
+let pos = { x: 0, y: 0, z: 0 };
+let target = null;
+let liftOn = true, directOn = false;
+let connState = '';
+let q = Promise.resolve();
+
+const bmStore = {
+  fzu_1: loadLocalBM('fzu', 1),
+  fzu_2: loadLocalBM('fzu', 2),
+  a4_1:  loadLocalBM('a4', 1),
+  a4_2:  loadLocalBM('a4', 2),
+};
+const fixedZStore = {
+  fzu: loadLocalFZ('fzu'),
+  a4:  loadLocalFZ('a4'),
+};
+function loadLocalFZ(m) {
+  const ref = getRef(m, 1);
+  try {
+    const s = localStorage.getItem(ref.zStorage);
+    if (s !== null && !isNaN(parseFloat(s))) return parseFloat(s);
+  } catch (e) {}
+  return ref.fixedZDefault;
+}
+function curFixedZ() { return fixedZStore[mode]; }
+function setFixedZ(v, sync = true) {
+  const nv = round2(parseFloat(v));
+  if (isNaN(nv)) return;
+  fixedZStore[mode] = nv;
+  [1, 2].forEach(f => {
+    const bms = bmStore[refKey(mode, f)];
+    if (bms) bms.forEach(b => { b.z = nv; });
+  });
+  try { localStorage.setItem(getRef(mode, 1).zStorage, String(nv)); } catch (e) {}
+  if (sync) saveBM();
+}
+function setFixedZFromCur() { setFixedZ(pos.z - 1.6); }
+function resetDefaults() {
+  const ref = curRef();
+  const k = refKey();
+  bmStore[k] = JSON.parse(JSON.stringify(ref.defaults));
+  fixedZStore[mode] = ref.fixedZDefault;
+  [1, 2].forEach(f => {
+    const bms = bmStore[refKey(mode, f)];
+    if (bms) bms.forEach(b => { b.z = ref.fixedZDefault; });
+  });
+  calStore[k] = ['idle', 'idle', 'idle'];
+  calActive = 0;
+  target = null;
+  try { localStorage.setItem(ref.zStorage, String(ref.fixedZDefault)); } catch (e) {}
+  saveBM();
+}
+function loadLocalBM(m, f = 1) {
+  const ref = getRef(m, f);
+  try {
+    const s = localStorage.getItem(ref.storage);
+    if (s) {
+      const arr = JSON.parse(s).filter(p => p.id !== 'C');
+      if (arr.length >= 3) return arr.slice(0, 3);
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(ref.defaults));
+}
+function curBM() { return bmStore[refKey()]; }
+
+const paperImgs = { L: new Image(), R: new Image() };
+paperImgs.L.onload = () => draw();
+paperImgs.R.onload = () => draw();
+paperImgs.L.src = `${API}/fzu_l.png?v=3`;
+paperImgs.R.src = `${API}/fzu_r.png?v=3`;
+
+async function loadSharedBM(m, f = 1) {
+  const ref = getRef(m, f);
+  const k = refKey(m, f);
+  try {
+    const r = await fetch(`${API}${ref.file}?_=${Date.now()}`, { cache: 'no-store' });
+    if (r.ok) {
+      const data = await r.json();
+      if (Array.isArray(data)) {
+        const arr = data.filter(p => p.id !== 'C');
+        if (arr.length >= 3) {
+          bmStore[k] = arr.slice(0, 3);
+          const hasZ = typeof arr[0].z === 'number' && !isNaN(arr[0].z);
+          if (f === 1 && hasZ) {
+            const fz = round2(arr[0].z);
+            fixedZStore[m] = fz;
+            try { localStorage.setItem(ref.zStorage, String(fz)); } catch (e) {}
+          }
+          const fzCur = fixedZStore[m];
+          bmStore[k].forEach(b => { b.z = fzCur; });
+          try { localStorage.setItem(ref.storage, JSON.stringify(bmStore[k])); } catch (e) {}
+          if (m === mode && f === face) { renderStage(); draw(); }
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+async function saveBM() {
+  const ref = curRef(), list = curBM(), fz = curFixedZ();
+  list.forEach(b => { b.z = fz; });
+  try {
+    localStorage.setItem(ref.storage, JSON.stringify(list));
+    localStorage.setItem(ref.zStorage, String(fz));
+  } catch (e) {}
+  renderStage(); draw();
+  try {
+    const fd = new FormData();
+    fd.append('path', '/');
+    fd.append('myfile', new Blob([JSON.stringify(list)], { type: 'application/json' }), ref.file);
+    await fetch(`${API}/files`, { method: 'POST', body: fd });
+  } catch (e) {}
+}
+
+/* ====== Serial / ESP3D HTTP Transport ====== */
+async function tx(g) {
+  const c = g.trim();
+  if (!c) return '';
+  const r = await fetch(`${API}/command?commandText=${encodeURIComponent(c)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const t = (await r.text()).trim();
+  const m = t.match(/X:(-?\d+\.?\d*)\s+Y:(-?\d+\.?\d*)\s+Z:(-?\d+\.?\d*)/);
+  if (m) {
+    pos.x = +m[1]; pos.y = +m[2]; pos.z = +m[3];
+    updateFootInfo(); draw();
+  }
+  connState = 'ok'; updateDots();
+  return t;
+}
+
+function run(cmds, poll = false) {
+  q = q.then(async () => {
+    for (const c of cmds) await tx(c);
+    if (poll) await tx('M114');
+  }).catch(() => { connState = 'err'; updateDots(); });
+  return q;
+}
+
+function updateDots() {
+  document.querySelectorAll('.dot').forEach(el => el.className = 'dot ' + connState);
+}
+
+function refresh() { run(['M114']); }
+function jog(a, s) { run(['M211 S0', 'G91', `G0 ${a}${(xyStep * s).toFixed(2)} F${xyStep >= 10 ? 3600 : 2400}`, 'G90'], true); }
+function jogZ(s) { run(['M211 S0', 'G91', `G0 Z${(zStep * s).toFixed(2)} F450`, 'G90'], true); }
+function quickZ(d) { run(['M211 S0', 'G91', `G0 Z${d.toFixed(2)} F600`, 'G90'], true); }
+function safeHome() { run(['M211 S0', 'G91', 'G0 Z6.00 F600', 'G90', 'G28 X Y', 'G28 Z', 'M211 S0', 'M400', 'M300 S1000 P70'], true); }
+function parkForFlip() { run(['M211 S0', 'G91', 'G0 Z15.00 F600', 'G90', 'G0 X230.00 Y230.00 F4200', 'M400'], true); }
+
+async function estop() {
+  printState.running = false; printState.paused = false;
+  pushLiveState(false, true);
+  try {
+    await fetch(`${API}/api/print/stop`, { method: 'POST', cache: 'no-store' });
+    await new Promise(r => setTimeout(r, 150));
+    await tx('G91'); await tx('G0 Z12.00 F600'); await tx('G90'); await tx('M114');
+  } catch (e) { connState = 'err'; updateDots(); }
+  renderStage();
+}
+
+function goTarget() {
+  if (!target) return;
+  const cmds = ['M211 S0'];
+  if (liftOn) cmds.push('G91', 'G0 Z3.00 F600', 'G90');
+  else cmds.push('G90');
+  cmds.push(`G0 X${target.x.toFixed(2)} Y${target.y.toFixed(2)} F3600`);
+  run(cmds, true);
+}
+
+function clampBed(v) { return Math.round(Math.max(0, Math.min(BED, v)) * 100) / 100; }
+function round2(v) { return Math.round(v * 100) / 100; }
+
+// Deduce P2 & P3 XY only from P1 (Z is fixed and does NOT participate in calibration)
+function deducePoints(fromIdx) {
+  const ref = curRef(), bms = curBM(), fz = curFixedZ(), calState = curCalState();
+  const p1 = bms[0];
+  if (fromIdx === 0) {
+    const dx12 = ref.l12 * ref.scale0;
+    bms[1].x = clampBed(p1.x + dx12);
+    bms[1].y = clampBed(p1.y);
+    bms[1].z = fz;
+    calState[1] = 'pred';
+
+    const dx13 = ref.dx13 * ref.scale0;
+    const dy13 = ref.dy13 * ref.scale0;
+    bms[2].x = clampBed(p1.x + dx13);
+    bms[2].y = clampBed(p1.y + dy13);
+    bms[2].z = fz;
+    calState[2] = 'pred';
+  } else if (fromIdx === 1) {
+    const p2 = bms[1];
+    const vx = p2.x - p1.x, vy = p2.y - p1.y;
+    const dist12 = Math.hypot(vx, vy);
+    if (dist12 > 30) {
+      const s = dist12 / ref.l12;
+      const ex = vx / dist12, ey = vy / dist12;
+      const nx = -ey, ny = ex;
+      bms[2].x = clampBed(p1.x + s * (ref.dx13 * ex + ref.dy13 * nx));
+      bms[2].y = clampBed(p1.y + s * (ref.dx13 * ey + ref.dy13 * ny));
+      bms[2].z = fz;
+      if (calState[2] !== 'done') calState[2] = 'pred';
+    }
+  }
+}
+
+function goBM(i) {
+  calActive = i;
+  const b = curBM()[i], fz = curFixedZ();
+  target = { x: b.x, y: b.y };
+  const sz = Math.max(pos.z, fz + 5.0);
+  const hoverZ = fz + 2.2;
+  run(['M211 S0', 'G90', `G0 Z${sz.toFixed(2)} F600`, `G0 X${b.x.toFixed(2)} Y${b.y.toFixed(2)} F4200`, `G0 Z${hoverZ.toFixed(2)} F600`, 'M400'], true);
+  renderAll();
+}
+
+function setBM(i) {
+  const b = curBM()[i];
+  b.x = pos.x; b.y = pos.y; b.z = curFixedZ();
+  curCalState()[i] = 'done';
+  deducePoints(i);
+  if (i < 2) calActive = i + 1;
+  target = null;
+  saveBM();
+}
+
+/* ====== Print / Plot Preview & Multi-File Queue ====== */
+let gcodeQueue = []; // { id, name, job, done }
+let queueIdx = -1;
+let queueSeq = 1;
+let gcodeJob = null;
+let gcodePct = 100, showTravel = false, playRaf = 0, playLast = 0;
+let stlModel = null;
+let stlView = { yaw: -0.68, pitch: 0.48, zoom: 1.0, dragging: false, lx: 0, ly: 0 };
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function nextPendingIdx(fromIdx = queueIdx) {
+  if (!gcodeQueue.length) return -1;
+  for (let i = fromIdx + 1; i < gcodeQueue.length; i++) {
+    if (!gcodeQueue[i].done) return i;
+  }
+  for (let i = 0; i <= fromIdx; i++) {
+    if (gcodeQueue[i] && !gcodeQueue[i].done) return i;
+  }
+  return -1;
+}
+
+let printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+let wakeLock = null;
+async function holdWakeLock(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+async function txRetry(g, retries = 3) {
+  let err;
+  for (let i = 0; i <= retries; i++) {
+    try { return await tx(g); }
+    catch (e) { err = e; if (i < retries) await new Promise(r => setTimeout(r, 350)); }
+  }
+  throw err;
+}
+let remoteLive = { active: false, dismissed: false, name: '', pct: 0, stroke: 0, totalStrokes: 0, line: 0, total: 0, loadedKey: '', lastPush: 0 };
+
+async function pushLiveState(active, force = false) {
+  const now = Date.now();
+  if (!force && now - remoteLive.lastPush < 2200) return;
+  remoteLive.lastPush = now;
+  const total = gcodeJob ? gcodeJob.execLines.length : 0;
+  const totalStrokes = gcodeJob ? gcodeJob.strokeCount : 0;
+  const pct = total ? Math.min(100, Math.round((printState.lineIdx / total) * 100)) : 0;
+  const payload = {
+    active: !!active,
+    name: gcodeJob ? gcodeJob.name : '',
+    mode, face,
+    x: round2(pos.x), y: round2(pos.y), z: round2(pos.z),
+    line: printState.lineIdx, total,
+    stroke: Math.round(printState.strokeIdx), totalStrokes,
+    pct, ts: Math.round(now / 1000)
+  };
+  try {
+    const fd = new FormData();
+    fd.append('path', '/');
+    fd.append('myfile', new Blob([JSON.stringify(payload)], { type: 'application/json' }), '/live_state.json');
+    await fetch(`${API}/files`, { method: 'POST', body: fd });
+  } catch (e) {}
+}
+
+async function pollLiveState() {
+  if (document.visibilityState === 'hidden') return false;
+  try {
+    const r = await fetch(`${API}/live_state.json?_=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return false;
+    const st = await r.json();
+    const fresh = st && st.active && st.ts && (Date.now() / 1000 - st.ts) < 15;
+    if (fresh) {
+      const prevRun = printState.running, prevPause = printState.paused;
+      const wasActive = remoteLive.active;
+      remoteLive.active = !printState.running && !printState.paused;
+      remoteLive.name = st.name || '正在书写';
+      remoteLive.pct = typeof st.pct === 'number' ? st.pct : 0;
+      remoteLive.stroke = st.stroke || 0;
+      remoteLive.totalStrokes = st.totalStrokes || 0;
+      remoteLive.line = st.line || 0;
+      remoteLive.total = st.total || 0;
+      if (st.mode === 'fzu' || st.mode === 'a4') mode = st.mode;
+      if (st.face === 1 || st.face === 2) face = st.face;
+      if (typeof st.x === 'number') pos.x = st.x;
+      if (typeof st.y === 'number') pos.y = st.y;
+      if (typeof st.z === 'number') pos.z = st.z;
+      connState = 'ok'; updateDots();
+
+      const jobKey = `${st.name || ''}:${st.totalStrokes || st.total || 0}`;
+      if ((!gcodeJob || remoteLive.loadedKey !== jobKey) && st.total > 0) {
+        remoteLive.loadedKey = jobKey;
+        try {
+          const pr = await fetch(`${API}/preview.gcode?_=${Date.now()}`, { cache: 'no-store' });
+          if (pr.ok) {
+            const job = parseGcode(await pr.text(), st.name || 'preview.gcode');
+            if (job) { stlModel = null; gcodeJob = job; gcodePct = 100; }
+          }
+        } catch (e) {}
+      }
+      printState.running = !!st.running;
+      printState.paused = !!st.paused;
+      printState.done = !!st.done;
+      if (gcodeJob) {
+        const ratio = st.totalStrokes > 0
+          ? (st.stroke / st.totalStrokes)
+          : (st.total > 0 ? st.line / st.total : (st.pct || 0) / 100);
+        printState.strokeIdx = Math.max(0, Math.min(gcodeJob.strokeCount, Math.round(ratio * gcodeJob.strokeCount)));
+        printState.lineIdx = Math.max(0, Math.min(gcodeJob.execLines.length, st.line || Math.round(ratio * gcodeJob.execLines.length)));
+      }
+      remoteLive.active = false; // Server-managed: full Pause/Resume/Stop controls on every device!
+      if (!remoteLive.dismissed && step !== 4) {
+        step = 4;
+        renderAll();
+      } else if (prevRun !== printState.running || prevPause !== printState.paused || !wasActive) {
+        renderAll();
+      } else {
+        updatePrintUI();
+        draw();
+      }
+      return true;
+    } else if (printState.running || printState.paused || remoteLive.active) {
+      remoteLive.active = false;
+      printState.running = false;
+      printState.paused = false;
+      if (gcodeJob && st && (st.done || st.pct >= 99)) {
+        printState.strokeIdx = gcodeJob.strokeCount;
+        printState.lineIdx = gcodeJob.execLines.length;
+        printState.done = true;
+        if (queueIdx >= 0 && gcodeQueue[queueIdx]) gcodeQueue[queueIdx].done = true;
+      }
+      renderAll();
+    }
+  } catch (e) {}
+  return false;
+}
+
+function parseGcode(text, name) {
+  const rawLines = text.split(/\r?\n/);
+  const hasE = /\bE-?\d/.test(text);
+  const strokes = [], travels = [], execLines = [], lineStrokeMap = [], compact = [];
+  let x = 0, y = 0, z = 0, e = 0, rel = false, relE = false, hasPos = false;
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minDrawZ = 1e9;
+  for (let i = 0; i < rawLines.length; i++) {
+    let ln = rawLines[i];
+    const sc = ln.indexOf(';');
+    if (sc >= 0) ln = ln.slice(0, sc);
+    ln = ln.trim();
+    if (!ln) continue;
+    execLines.push(ln);
+    const u = ln.toUpperCase();
+    if (u.startsWith('G90')) { rel = false; lineStrokeMap.push(strokes.length / 4); continue; }
+    if (u.startsWith('G91')) { rel = true; lineStrokeMap.push(strokes.length / 4); continue; }
+    if (u.startsWith('M82')) { relE = false; lineStrokeMap.push(strokes.length / 4); continue; }
+    if (u.startsWith('M83')) { relE = true; lineStrokeMap.push(strokes.length / 4); continue; }
+    if (u.startsWith('G92')) {
+      const me = u.match(/E(-?\d*\.?\d+)/); if (me) e = +me[1];
+      lineStrokeMap.push(strokes.length / 4); continue;
+    }
+    const g0 = /^G0(?:[^0-9]|$)/.test(u), g1 = /^G1(?:[^0-9]|$)/.test(u);
+    if (!g0 && !g1) { lineStrokeMap.push(strokes.length / 4); continue; }
+    const mx = u.match(/X(-?\d*\.?\d+)/), my = u.match(/Y(-?\d*\.?\d+)/);
+    const mz = u.match(/Z(-?\d*\.?\d+)/), me = u.match(/E(-?\d*\.?\d+)/);
+    const nx = mx ? (rel ? x + (+mx[1]) : +mx[1]) : x;
+    const ny = my ? (rel ? y + (+my[1]) : +my[1]) : y;
+    const nz = mz ? (rel ? z + (+mz[1]) : +mz[1]) : z;
+    const ne = me ? (relE ? e + (+me[1]) : +me[1]) : e;
+    const movedXY = (mx || my) && (nx !== x || ny !== y);
+    if (movedXY && hasPos) {
+      const isDraw = hasE ? (g1 && me && ne > e + 1e-6) : g1;
+      if (isDraw) {
+        strokes.push(x, y, nx, ny);
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (nx < minX) minX = nx; if (nx > maxX) maxX = nx;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (ny < minY) minY = ny; if (ny > maxY) maxY = ny;
+        compact.push(`G1 X${nx.toFixed(2)} Y${ny.toFixed(2)}${hasE ? ' E1' : ''}`);
+      } else {
+        travels.push(x, y, nx, ny);
+        compact.push(`G0 X${nx.toFixed(2)} Y${ny.toFixed(2)}`);
+      }
+    } else if (mx || my) {
+      compact.push(`G0 X${nx.toFixed(2)} Y${ny.toFixed(2)}`);
+    }
+    if (g1 && mz && !rel && !hasE && nz < minDrawZ) minDrawZ = nz;
+    if (mx || my) hasPos = true;
+    x = nx; y = ny; z = nz; e = ne;
+    lineStrokeMap.push(strokes.length / 4);
+  }
+  const count = strokes.length / 4;
+  if (!count) return null;
+  const bbox = { minX, maxX, minY, maxY };
+  const out = minX < 0 || maxX > BED || minY < 0 || maxY > BED;
+  return {
+    name, mode: hasE ? '3D' : 'PEN',
+    baseZ: minDrawZ < 1e8 ? round2(minDrawZ) : null,
+    strokes: new Float32Array(strokes),
+    travels: new Float32Array(travels),
+    execLines, lineStrokeMap,
+    strokeCount: count, bbox, out,
+    compactText: (hasE ? ';3D\nM83\n' : ';PEN\n') + compact.join('\n')
+  };
+}
+
+function parseSTL(buf, name) {
+  const dv = new DataView(buf);
+  let isBin = false;
+  if (buf.byteLength >= 84) {
+    const n = dv.getUint32(80, true);
+    if (84 + n * 50 === buf.byteLength) isBin = true;
+  }
+  const verts = [];
+  if (isBin) {
+    const n = dv.getUint32(80, true);
+    const stepN = n > 24000 ? Math.ceil(n / 24000) : 1;
+    for (let i = 0; i < n; i += stepN) {
+      const o = 84 + i * 50 + 12;
+      for (let k = 0; k < 9; k++) verts.push(dv.getFloat32(o + k * 4, true));
+    }
+  } else {
+    const txt = new TextDecoder().decode(buf);
+    const re = /vertex\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s+([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)/g;
+    let m;
+    while ((m = re.exec(txt)) !== null) verts.push(+m[1], +m[2], +m[3]);
+  }
+  const count = Math.floor(verts.length / 9);
+  if (!count) return null;
+  const tris = new Float32Array(verts.slice(0, count * 9));
+  const norms = new Float32Array(count * 3);
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (let i = 0; i < count; i++) {
+    const o = i * 9;
+    const ax = tris[o], ay = tris[o+1], az = tris[o+2];
+    const bx = tris[o+3], by = tris[o+4], bz = tris[o+5];
+    const cx = tris[o+6], cy = tris[o+7], cz = tris[o+8];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    norms[i*3] = nx / l; norms[i*3+1] = ny / l; norms[i*3+2] = nz / l;
+    for (let k = 0; k < 9; k += 3) {
+      const px = tris[o+k], py = tris[o+k+1], pz = tris[o+k+2];
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
+    }
+  }
+  const sx = maxX - minX, sy = maxY - minY, sz = maxZ - minZ;
+  return {
+    name, tris, norms, count,
+    center: [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2],
+    size: [sx, sy, sz],
+    radius: Math.max(1, Math.hypot(sx, sy, sz) * 0.52)
+  };
+}
+
+function stopPlay() { if (playRaf) { cancelAnimationFrame(playRaf); playRaf = 0; } }
+function togglePlay() {
+  if (!gcodeJob) return;
+  if (playRaf) { stopPlay(); renderStage(); return; }
+  if (gcodePct >= 100) gcodePct = 0;
+  playLast = performance.now();
+  const tick = ts => {
+    const dt = (ts - playLast) / 1000; playLast = ts;
+    gcodePct = Math.min(100, gcodePct + dt * 16);
+    const rng = document.getElementById('prevRng');
+    const pctEl = document.getElementById('prevPct');
+    if (rng) rng.value = gcodePct.toFixed(1);
+    if (pctEl) pctEl.textContent = Math.round(gcodePct) + '%';
+    draw();
+    if (gcodePct < 100) playRaf = requestAnimationFrame(tick);
+    else { playRaf = 0; renderStage(); }
+  };
+  playRaf = requestAnimationFrame(tick);
+  renderStage();
+}
+
+async function loadPreviewFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  let firstAdded = -1;
+  for (const file of files) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'stl') {
+      const m = parseSTL(await file.arrayBuffer(), file.name);
+      if (!m) continue;
+      stopPlay(); gcodeJob = null; queueIdx = -1; stlModel = m;
+      stlView = { yaw: -0.68, pitch: 0.48, zoom: 1.0, dragging: false, lx: 0, ly: 0 };
+    } else {
+      const job = parseGcode(await file.text(), file.name);
+      if (!job) continue;
+      gcodeQueue.push({ id: queueSeq++, name: file.name, job, done: false });
+      if (firstAdded < 0) firstAdded = gcodeQueue.length - 1;
+    }
+  }
+  if (firstAdded >= 0) {
+    selectQueueItem(firstAdded, false);
+  }
+  document.getElementById('fileIn').value = '';
+  if (step < 3) step = 3;
+  renderAll();
+}
+
+function selectQueueItem(idx, rerender = true) {
+  if (idx < 0 || idx >= gcodeQueue.length) return;
+  stopPlay();
+  queueIdx = idx;
+  stlModel = null;
+  gcodeJob = gcodeQueue[idx].job;
+  gcodePct = 100;
+  printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  if (rerender) renderAll();
+}
+
+function removeQueueItem(idx, ev) {
+  if (ev) ev.stopPropagation();
+  if (idx < 0 || idx >= gcodeQueue.length) return;
+  gcodeQueue.splice(idx, 1);
+  if (!gcodeQueue.length) {
+    queueIdx = -1;
+    gcodeJob = null;
+    printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  } else if (queueIdx === idx) {
+    selectQueueItem(Math.min(idx, gcodeQueue.length - 1), false);
+  } else if (queueIdx > idx) {
+    queueIdx--;
+  }
+  renderAll();
+}
+
+function clearQueue() {
+  if (printState.running) return;
+  stopPlay();
+  gcodeQueue = [];
+  queueIdx = -1;
+  gcodeJob = null;
+  printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  renderAll();
+}
+
+function startPrintFromPreview() {
+  if (!gcodeJob || printState.running) return;
+  stopPlay();
+  step = 4;
+  startPrint();
+}
+
+async function syncPreview() {
+  if (!gcodeJob) return;
+  const btn = document.getElementById('syncBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const fd = new FormData();
+    fd.append('path', '/');
+    fd.append('myfile', new Blob([gcodeJob.compactText], { type: 'text/plain' }), '/preview.gcode');
+    const r = await fetch(`${API}/files`, { method: 'POST', body: fd });
+    if (!r.ok) throw new Error();
+    if (btn) btn.textContent = '已同步';
+    setTimeout(() => { if (btn) btn.textContent = '同步'; }, 1200);
+  } catch (e) { if (btn) btn.textContent = '重试'; }
+  if (btn) btn.disabled = false;
+}
+
+async function startPrint() {
+  if (!gcodeJob || printState.running) return;
+  if (printState.done) printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  const wasPaused = printState.paused;
+  remoteLive.active = false; remoteLive.dismissed = false;
+  try {
+    let r;
+    if (wasPaused) {
+      r = await fetch(`${API}/api/print/resume`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fixedZ: curFixedZ() }),
+        cache: 'no-store'
+      });
+    } else {
+      r = await fetch(`${API}/api/print/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lines: gcodeJob.execLines,
+          lineStrokeMap: gcodeJob.lineStrokeMap,
+          name: gcodeJob.name,
+          mode, face,
+          brushMode,
+          fixedZ: curFixedZ(),
+          baseZ: gcodeJob.baseZ,
+          compactText: gcodeJob.compactText,
+          totalStrokes: gcodeJob.strokeCount,
+          startLine: printState.lineIdx || 0
+        }),
+        cache: 'no-store'
+      });
+    }
+    const res = await r.json();
+    if (!r.ok || !res.ok) throw new Error(res.error || '启动失败');
+    printState.running = true; printState.paused = false; printState.done = false;
+    connState = 'ok'; updateDots();
+    renderStage();
+  } catch (e) {
+    alert('树莓派启动打印失败：' + (e.message || e));
+    connState = 'err'; updateDots();
+    renderStage();
+  }
+}
+
+async function pausePrint() {
+  if (!printState.running) return;
+  try {
+    await fetch(`${API}/api/print/pause`, { method: 'POST', cache: 'no-store' });
+    printState.running = false; printState.paused = true;
+    renderStage();
+  } catch (e) {}
+}
+
+function markFaceDone() {
+  printState.running = false; printState.paused = false; printState.done = true;
+  if (queueIdx >= 0 && gcodeQueue[queueIdx]) gcodeQueue[queueIdx].done = true;
+  renderAll();
+}
+
+function nextFaceCycle(flipFace = true) {
+  if (flipFace) face = face === 1 ? 2 : 1;
+  calStore[refKey()] = ['idle', 'idle', 'idle'];
+  calActive = 0;
+  target = null;
+  stlModel = null;
+  const nIdx = nextPendingIdx(queueIdx);
+  if (nIdx >= 0) {
+    selectQueueItem(nIdx, false);
+  } else {
+    printState = { running: false, paused: false, done: false, lineIdx: 0, strokeIdx: 0 };
+  }
+  step = 2;
+  renderAll();
+}
+
+/* ====== Workflow Navigation & Rendering ====== */
+function goStep(s) {
+  if (printState.running) return;
+  if (s === 4 && !gcodeJob) return;
+  stopPlay();
+  if (s !== 2) target = null;
+  step = s;
+  renderAll();
+}
+
+function selectMode(m) {
+  mode = m;
+  try { localStorage.setItem('vyper_mode', m); } catch (e) {}
+  calActive = 0;
+  renderAll();
+  loadSharedBM(m, face);
+}
+
+function selectFace(f) {
+  face = f;
+  calActive = 0;
+  renderAll();
+  loadSharedBM(mode, f);
+}
+
+function renderStepper() {
+  const names = ['模式', '校准', '预览', '打印'];
+  const calReady = curCalState()[0] === 'done';
+  const ctxText = `${mode === 'fzu' ? (face === 1 ? '福大·左页' : '福大·右页') : ('A4·第' + face + '面')}`;
+  document.getElementById('stepper').innerHTML =
+    names.map((n, idx) => {
+      const s = idx + 1;
+      const isDone = (s === 1 && step > 1) || (s === 2 && calReady && step > 2) || (s === 3 && gcodeJob && step > 3) || (s === 4 && printState.done);
+      const dis = (s === 4 && !gcodeJob) || printState.running;
+      return `<button class="st ${step === s ? 'on' : isDone ? 'done' : ''}" ${dis ? 'disabled' : ''} onclick="goStep(${s})"><i>0${s}</i>${n}${isDone && step !== s ? ' ✓' : ''}</button>`;
+    }).join('') +
+    `<a href="${API}/vision?key=${refKey()}" target="_blank" rel="noopener" style="padding:10px;color:inherit;font-weight:600">视觉校准 ↗</a><a href="${API}/cam" target="_blank" rel="noopener" style="padding:10px;color:inherit;font-weight:600">相机取景 ↗</a><div class="ctx-tag"><i class="dot ${connState}"></i>${ctxText}</div>`;
+}
+
+function renderFoot() {
+  const foot = document.getElementById('bedFoot');
+  if (step === 2 && !stlModel) {
+    foot.className = 'bed-foot';
+    foot.innerHTML =
+      `<div class="bed-coord"><i class="dot ${connState}"></i><span id="tinfo"></span></div>` +
+      `<label class="chk"><input type="checkbox" ${liftOn ? 'checked' : ''} onchange="liftOn=this.checked">抬笔</label>` +
+      `<label class="chk"><input type="checkbox" ${directOn ? 'checked' : ''} onchange="directOn=this.checked">直达</label>` +
+      `<button id="goBtn" class="inv" onclick="goTarget()" ${target ? '' : 'disabled'}>GO</button>`;
+  } else {
+    foot.className = 'bed-foot view-only';
+    foot.innerHTML = `<div class="bed-coord"><i class="dot ${connState}"></i><span id="tinfo"></span></div>`;
+  }
+  updateFootInfo();
+}
+
+function updateFootInfo() {
+  const el = document.getElementById('tinfo');
+  if (!el) return;
+  if (stlModel) el.textContent = `${stlModel.name} · ${stlModel.size.map(v => v.toFixed(1)).join('×')} mm`;
+  else if (step === 2 && target) el.textContent = `→ X ${target.x.toFixed(1)}  Y ${target.y.toFixed(1)}`;
+  else el.textContent = `X ${pos.x.toFixed(1)}  Y ${pos.y.toFixed(1)}  Z ${pos.z.toFixed(1)}`;
+}
+
+function updatePrintUI() {
+  const pEl = document.getElementById('prPct');
+  const sEl = document.getElementById('prSub');
+  const fEl = document.getElementById('prFill');
+  if (remoteLive.active && !printState.running) {
+    const pct = Math.min(100, Math.round(remoteLive.pct));
+    if (pEl) pEl.textContent = pct + '%';
+    if (sEl) sEl.textContent = remoteLive.totalStrokes
+      ? `${remoteLive.stroke} / ${remoteLive.totalStrokes} 笔 · 实时同步`
+      : `${remoteLive.line} / ${remoteLive.total} · 实时同步`;
+    if (fEl) fEl.style.width = pct + '%';
+    updateFootInfo();
+    return;
+  }
+  if (!gcodeJob) return;
+  const total = gcodeJob.execLines.length || 1;
+  const pct = Math.min(100, Math.round((printState.lineIdx / total) * 100));
+  if (pEl) pEl.textContent = pct + '%';
+  if (sEl) sEl.textContent = `${printState.lineIdx} / ${total}`;
+  if (fEl) fEl.style.width = pct + '%';
+  updateFootInfo();
+}
+
+function renderStage() {
+  const el = document.getElementById('stage');
+  if (step === 1) {
+    el.innerHTML = `
+      <div class="mode-grid">
+        <button class="mode-card ${mode === 'fzu' ? 'on' : ''}" onclick="selectMode('fzu')">
+          <b>福大实验纸</b>
+          <span>左页 / 右页 · 3点标定</span>
+        </button>
+        <button class="mode-card ${mode === 'a4' ? 'on' : ''}" onclick="selectMode('a4')">
+          <b>A4 纸</b>
+          <span>210 × 297 mm · 3点标定</span>
+        </button>
+      </div>
+      <div class="face-row">
+        <div class="row-lbl">面</div>
+        <button class="${face === 1 ? 'on' : ''}" onclick="selectFace(1)">${mode === 'fzu' ? '第 1 面 · 左页' : '第 1 面'}</button>
+        <button class="${face === 2 ? 'on' : ''}" onclick="selectFace(2)">${mode === 'fzu' ? '第 2 面 · 右页' : '第 2 面'}</button>
+      </div>
+      <div class="cta-row">
+        <button class="inv" onclick="goStep(2)">开始校准 →</button>
+      </div>
+    `;
+  } else if (step === 2) {
+    const bms = curBM(), lbs = curRef().labels, calState = curCalState();
+    const doneN = calState.filter(s => s === 'done').length;
+    const nextPred = calState.findIndex(s => s === 'pred');
+    const predBar = nextPred >= 0 ? `
+      <div class="deduce-row">
+        <button onclick="goBM(${nextPred})">
+          <b>移至推导 ${bms[nextPred].id}（${lbs[nextPred]}）→</b>
+          <span>${bms[nextPred].x.toFixed(1)}, ${bms[nextPred].y.toFixed(1)}</span>
+        </button>
+      </div>
+    ` : '';
+    el.innerHTML = `
+      <div class="presets">
+        ${bms.map((b, i) => {
+          const st = calState[i];
+          const badge = st === 'done' ? '<em>✓</em>' : (st === 'pred' ? '<em class="pred">推导</em>' : '');
+          const setLbl = st === 'done' ? '已标定 · 重设' : (st === 'pred' ? '确认此点' : '设为此点');
+          return `
+            <div class="preset">
+              <button class="go ${calActive === i ? 'active' : ''}" onclick="goBM(${i})">
+                <b>${b.id} ${lbs[i]} ${badge}</b>
+                <span>${b.x.toFixed(1)}, ${b.y.toFixed(1)}</span>
+              </button>
+              <button class="set ${st === 'done' ? 'done' : ''}" onclick="setBM(${i})">${setLbl}</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      ${predBar}
+      <div class="fz-row">
+        <div class="row-lbl">固定 Z</div>
+        <input type="number" step="0.1" value="${curFixedZ().toFixed(2)}" onchange="setFixedZ(this.value)" title="固定落笔高度（不参与XY三点校准，可自由修改）">
+        <button onclick="setFixedZFromCur()" title="以当前触纸Z再降1.6mm设为固定落笔高度">当前Z−1.6</button>
+        <button onclick="resetDefaults()" title="恢复当前面默认三点XY与固定Z">恢复默认</button>
+      </div>
+      <div class="inline-cam-head">
+        <span>实时相机</span>
+        <div class="acts">
+          <button onclick="toggleInlineCam()">${inlineCamOn ? '隐藏' : '显示'}</button>
+          ${inlineCamOn ? `<button onclick="inlineCamCross=!inlineCamCross;document.getElementById('icCx')?.classList.toggle('on',inlineCamCross)">十字</button>` : ''}
+          <a href="${API}/cam" target="_blank" rel="noopener">大屏移轴 ↗</a>
+        </div>
+      </div>
+      <div class="inline-cam-box ${inlineCamOn ? '' : 'off'}">
+        ${inlineCamOn ? `<img src="${API}/api/cam/stream" alt="live camera"><div id="icCx" class="inline-cam-cross ${inlineCamCross ? 'on' : ''}"></div>` : ''}
+      </div>
+      <div class="step-row">
+        <div class="row-lbl">XY</div>
+        ${XYS.map(v => `<button class="${xyStep === v ? 'on' : ''}" onclick="xyStep=${v};renderStage()">${v}</button>`).join('')}
+      </div>
+      <div class="step-row">
+        <div class="row-lbl">Z</div>
+        ${ZS.map(v => `<button class="${zStep === v ? 'on' : ''}" onclick="zStep=${v};renderStage()">${v}</button>`).join('')}
+      </div>
+      <div class="jog-wrap">
+        <div class="dpad">
+          <div class="gap"></div>
+          <button onclick="jog('Y',1)">↑</button>
+          <div class="gap"></div>
+          <button onclick="jog('X',-1)">←</button>
+          <div class="gap"></div>
+          <button onclick="jog('X',1)">→</button>
+          <div class="gap"></div>
+          <button onclick="jog('Y',-1)">↓</button>
+          <div class="gap"></div>
+        </div>
+        <div class="vdiv"></div>
+        <div class="zcol">
+          <button onclick="jogZ(1)">Z+</button>
+          <button onclick="jogZ(-1)">Z−</button>
+        </div>
+      </div>
+      <div class="util-grid">
+        <button onclick="safeHome()">归零</button>
+        <button onclick="quickZ(10)">抬笔</button>
+        <button class="stop" onclick="estop()">STOP</button>
+      </div>
+      <div class="cta-row split">
+        <button onclick="goStep(1)">← 换模式</button>
+        <button class="inv" onclick="goStep(3)">校准完成 (${doneN}/3) → 预览</button>
+      </div>
+    `;
+  } else if (step === 3) {
+    const doneCount = gcodeQueue.filter(it => it.done).length;
+    let body = `
+      <button class="drop-btn" onclick="document.getElementById('fileIn').click()">
+        <b>${gcodeQueue.length ? '添加 / 批量上传 G-code' : '上传打印文件（支持多选）'}</b>
+        <span>${gcodeQueue.length ? `已载入 ${gcodeQueue.length} 份 · 支持多选追加或拖入纸面` : '.gcode / .stl · 支持多选与拖入纸面'}</span>
+      </button>
+    `;
+    if (gcodeQueue.length) {
+      body += `
+        <div class="q-head">
+          <span>打印队列 (${doneCount}/${gcodeQueue.length} 已完成)</span>
+          <div class="q-acts">
+            <button onclick="clearQueue()">清空</button>
+          </div>
+        </div>
+        <div class="q-list">
+          ${gcodeQueue.map((it, i) => `
+            <div class="q-item ${i === queueIdx ? 'on' : ''} ${it.done ? 'done' : ''}" onclick="selectQueueItem(${i})">
+              <span class="q-idx">${String(i + 1).padStart(2, '0')}</span>
+              <span class="q-name" title="${esc(it.name)}">${esc(it.name)}</span>
+              <span class="q-meta">${it.done ? '✓' : (i === queueIdx ? '当前' : it.job.strokeCount + '段')}</span>
+              <button class="q-del" onclick="removeQueueItem(${i}, event)" title="移除">×</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    if (gcodeJob) {
+      const b = gcodeJob.bbox;
+      body += `
+        <div class="prev-ctrl">
+          <button class="${playRaf ? 'on' : ''}" onclick="togglePlay()">${playRaf ? '❚❚' : '▶'}</button>
+          <div class="mid">
+            <input id="prevRng" type="range" min="0" max="100" step="0.5" value="${gcodePct}" oninput="stopPlay();gcodePct=+this.value;document.getElementById('prevPct').textContent=Math.round(gcodePct)+'%';draw()">
+            <span id="prevPct">${Math.round(gcodePct)}%</span>
+          </div>
+          <button class="${showTravel ? 'on' : ''}" onclick="showTravel=!showTravel;renderStage();draw()">空程</button>
+          <button id="syncBtn" onclick="syncPreview()">同步</button>
+        </div>
+        <div class="brush-row">
+          <div class="row-lbl">笔锋</div>
+          <button class="${brushMode === 'off' ? 'on' : ''}" onclick="setBrushMode('off')">关闭</button>
+          <button class="${brushMode === 'kinematic' ? 'on' : ''}" onclick="setBrushMode('kinematic')">方案A 运动学3D</button>
+          <button class="${brushMode === 'contour' ? 'on' : ''}" onclick="setBrushMode('contour')">方案B 轮廓/软笔</button>
+        </div>
+        <div class="meta-list">
+          <div class="meta-row"><b>范围</b><span class="${gcodeJob.out ? 'warn' : ''}">X ${b.minX.toFixed(1)}–${b.maxX.toFixed(1)} · Y ${b.minY.toFixed(1)}–${b.maxY.toFixed(1)} mm${gcodeJob.out ? ' · 超界' : ''}</span></div>
+          <div class="meta-row"><b>笔画</b><span>${gcodeJob.strokeCount} 段 · ${gcodeJob.execLines.length} 行 · 固定 Z ${curFixedZ().toFixed(2)}</span></div>
+        </div>
+      `;
+    } else if (stlModel) {
+      const [sx, sy, sz] = stlModel.size;
+      body += `
+        <div class="prev-ctrl">
+          <button onclick="setStlView(-0.68,0.48)">轴测</button>
+          <button onclick="setStlView(0,1.56)">顶视</button>
+          <button onclick="setStlView(0,0.02)">正视</button>
+          <div class="mid">${sx.toFixed(1)} × ${sy.toFixed(1)} × ${sz.toFixed(1)} mm</div>
+          <button onclick="stlModel=null;renderAll()">✕</button>
+        </div>
+      `;
+    }
+    body += `
+      <div class="cta-row split">
+        <button onclick="goStep(2)">← 返回校准</button>
+        <button class="inv" ${gcodeJob ? '' : 'disabled'} onclick="startPrintFromPreview()">开始打印 →</button>
+      </div>
+    `;
+    el.innerHTML = body;
+  } else if (step === 4) {
+    if (remoteLive.active && !printState.running) {
+      const pct = Math.min(100, Math.round(remoteLive.pct));
+      const sub = remoteLive.totalStrokes
+        ? `${remoteLive.stroke} / ${remoteLive.totalStrokes} 笔 · 实时同步`
+        : `${remoteLive.line} / ${remoteLive.total} · 实时同步`;
+      el.innerHTML = `
+        <div class="prog-box">
+          <div class="prog-top">
+            <b id="prPct">${pct}%</b>
+            <span id="prSub">${sub}</span>
+          </div>
+          <div class="prog-track"><div id="prFill" class="prog-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="meta-list">
+          <div class="meta-row"><b>状态</b><span style="color:var(--ok);font-weight:700">● 机台正在书写（实时同步）</span></div>
+          <div class="meta-row"><b>文件</b><span>${remoteLive.name || (gcodeJob ? gcodeJob.name : '—')}</span></div>
+          <div class="meta-row"><b>当前</b><span>${mode === 'fzu' ? (face === 1 ? '福大 · 左页' : '福大 · 右页') : ('A4 · 第 ' + face + ' 面')} · Z ${pos.z.toFixed(2)}</span></div>
+        </div>
+        <div class="cta-row split">
+          <button onclick="clearRemoteAndBack()">退出同步 · 返回操控</button>
+          <button class="stop" onclick="estop()">STOP 急停</button>
+        </div>
+      `;
+      return;
+    }
+    const total = gcodeJob ? gcodeJob.execLines.length : 1;
+    const pct = gcodeJob ? Math.min(100, Math.round((printState.lineIdx / total) * 100)) : 0;
+    if (printState.done) {
+      const nIdx = nextPendingIdx(queueIdx);
+      const nextItem = nIdx >= 0 ? gcodeQueue[nIdx] : null;
+      const doneCount = gcodeQueue.filter(it => it.done).length;
+      const ctaText = nextItem
+        ? `翻面 / 换纸 · 校准下一份（${esc(nextItem.name)}）→`
+        : (face === 1 ? '已翻至第 2 面 · 开始校准 →' : '已换新纸 · 进入第 1 面校准 →');
+      el.innerHTML = `
+        <div class="flip-box">
+          <b>第 ${face} 面已完成${gcodeQueue.length > 1 ? ` · 队列 ${doneCount}/${gcodeQueue.length}` : ''}</b>
+          <p>${nextItem ? `下一份待打：${esc(nextItem.name)}。先让位取纸并重新固定，然后进入校准 → 预览。` : `请抬笔让位，取出纸张并重新固定${face === 1 ? '第二面' : '新一页'}，然后进入下一轮校准。`}</p>
+        </div>
+        <div class="util-grid">
+          <button onclick="parkForFlip()">让位取纸</button>
+          <button onclick="quickZ(10)">再抬笔</button>
+          <button class="stop" onclick="estop()">STOP</button>
+        </div>
+        <div class="cta-row split">
+          <button onclick="goStep(3)">返回预览队列</button>
+          <button class="inv" onclick="nextFaceCycle(true)">${ctaText}</button>
+        </div>
+      `;
+    } else {
+      el.innerHTML = `
+        <div class="prog-box">
+          <div class="prog-top">
+            <b id="prPct">${pct}%</b>
+            <span id="prSub">${printState.lineIdx} / ${total}</span>
+          </div>
+          <div class="prog-track"><div id="prFill" class="prog-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="meta-list">
+          <div class="meta-row"><b>文件</b><span>${gcodeJob ? esc(gcodeJob.name) : '—'}${gcodeQueue.length > 1 && queueIdx >= 0 ? ` (${queueIdx + 1}/${gcodeQueue.length})` : ''}</span></div>
+          <div class="meta-row"><b>当前</b><span>${mode === 'fzu' ? (face === 1 ? '福大 · 左页' : '福大 · 右页') : ('A4 · 第 ' + face + ' 面')}</span></div>
+        </div>
+        <div class="print-acts">
+          ${printState.running
+            ? `<button onclick="pausePrint()">暂停</button>`
+            : `<button class="inv" onclick="startPrint()">${printState.paused ? '继续' : '开始打印'}</button>`}
+          <button onclick="markFaceDone()" ${printState.running ? 'disabled' : ''}>本面完成</button>
+          <button class="stop" onclick="estop()">STOP</button>
+        </div>
+        <div class="cta-row split">
+          <button onclick="goStep(2)" ${printState.running ? 'disabled' : ''}>← 返回校准</button>
+          <button onclick="goStep(3)" ${printState.running ? 'disabled' : ''}>返回预览队列</button>
+        </div>
+      `;
+    }
+  }
+}
+
+function clearRemoteAndBack() {
+  remoteLive.active = false;
+  remoteLive.dismissed = true;
+  pushLiveState(false, true);
+  goStep(gcodeJob ? 3 : 1);
+}
+
+/* Raspberry Pi server-side background print: closing tab never interrupts job */
+
+function renderAll() {
+  renderStepper();
+  renderFoot();
+  renderStage();
+  draw();
+}
+
+/* ====== Retina Paper Canvas & 3D STL Renderer ====== */
+const cv = document.getElementById('bed'), ctx = cv.getContext('2d');
+let cvW = 480, cvH = 679, cvDpr = 2;
+
+function syncCanvas() {
+  cv.classList.toggle('orbit', !!stlModel);
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(260, Math.round(r.width || 480));
+  const h = Math.max(260, Math.round(r.height || (stlModel ? w : w * FZU_H / FZU_W)));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  cvW = w; cvH = h; cvDpr = dpr;
+}
+
+function getPaperBasis() {
+  const ref = curRef(), bms = curBM();
+  let p1 = bms[0], p2 = bms[1];
+  if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 30) { p1 = ref.defaults[0]; p2 = ref.defaults[1]; }
+  const du = ref.p2[0] - ref.p1[0];
+  const ax = (p2.x - p1.x) / du, ay = (p2.y - p1.y) / du;
+  return { p1, ref, ax, ay, s2: ax * ax + ay * ay };
+}
+
+function toPx(x, y) {
+  const { p1, ref, ax, ay, s2 } = getPaperBasis();
+  const rx = x - p1.x, ry = y - p1.y;
+  const u = ref.p1[0] + (rx * ax + ry * ay) / s2;
+  const v = ref.p1[1] + (rx * ay - ry * ax) / s2;
+  return [(u / FZU_W) * cvW, (v / FZU_H) * cvH];
+}
+
+function toBed(cx, cy) {
+  const r = cv.getBoundingClientRect();
+  const u = ((cx - r.left) / r.width) * FZU_W;
+  const v = ((cy - r.top) / r.height) * FZU_H;
+  const { p1, ref, ax, ay } = getPaperBasis();
+  const du = u - ref.p1[0], dv = v - ref.p1[1];
+  return {
+    x: Math.max(0, Math.min(BED, Math.round((p1.x + du * ax + dv * ay) * 2) / 2)),
+    y: Math.max(0, Math.min(BED, Math.round((p1.y + du * ay - dv * ax) * 2) / 2)),
+  };
+}
+
+function setStlView(yaw, pitch) { stlView.yaw = yaw; stlView.pitch = pitch; stlView.zoom = 1.0; draw(); }
+
+function drawSTL(W, H) {
+  ctx.fillStyle = '#f4f4f0'; ctx.fillRect(0, 0, W, H);
+  const m = stlModel, [cx, cy, cz] = m.center;
+  const scale = (Math.min(W, H) * 0.40 * stlView.zoom) / m.radius;
+  const cyaw = Math.cos(stlView.yaw), syaw = Math.sin(stlView.yaw);
+  const cp = Math.cos(stlView.pitch), sp = Math.sin(stlView.pitch);
+  const ox = W / 2, oy = H / 2;
+  const proj = (x, y, z) => {
+    const dx = x - cx, dy = y - cy, dz = z - cz;
+    const rx = dx * cyaw - dy * syaw, ry = dx * syaw + dy * cyaw;
+    return [ox + rx * scale, oy + (ry * sp - dz * cp) * scale, ry * cp + dz * sp];
+  };
+  const list = [], t = m.tris, n = m.norms;
+  for (let i = 0; i < m.count; i++) {
+    const no = i * 3;
+    const rnx = n[no] * cyaw - n[no+1] * syaw, rny = n[no] * syaw + n[no+1] * cyaw;
+    const vnx = rnx, vny = rny * sp - n[no+2] * cp, vnz = rny * cp + n[no+2] * sp;
+    const o = i * 9;
+    const p0 = proj(t[o], t[o+1], t[o+2]), p1 = proj(t[o+3], t[o+4], t[o+5]), p2 = proj(t[o+6], t[o+7], t[o+8]);
+    list.push({ p0, p1, p2, depth: (p0[2] + p1[2] + p2[2]) / 3, lit: Math.abs(vnx * 0.35 - vny * 0.55 + vnz * 0.76) });
+  }
+  list.sort((a, b) => a.depth - b.depth);
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i], v = Math.round(78 + f.lit * 158);
+    ctx.fillStyle = `rgb(${v},${v},${Math.max(0, v - 3)})`;
+    ctx.strokeStyle = `rgb(${Math.max(0, v - 18)},${Math.max(0, v - 18)},${Math.max(0, v - 20)})`;
+    ctx.lineWidth = 0.4;
+    ctx.beginPath(); ctx.moveTo(f.p0[0], f.p0[1]); ctx.lineTo(f.p1[0], f.p1[1]); ctx.lineTo(f.p2[0], f.p2[1]); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+}
+
+function drawStrokes(st, fromIdx, toIdx, color, width) {
+  if (toIdx <= fromIdx) return null;
+  ctx.strokeStyle = color; ctx.lineWidth = width;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  let lx = 0, ly = 0, prevX = NaN, prevY = NaN;
+  for (let i = fromIdx; i < toIdx; i++) {
+    const o = i * 4;
+    const [x0, y0] = toPx(st[o], st[o+1]), [x1, y1] = toPx(st[o+2], st[o+3]);
+    if (Math.abs(x0 - prevX) > 0.05 || Math.abs(y0 - prevY) > 0.05) ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    prevX = x1; prevY = y1; lx = x1; ly = y1;
+  }
+  ctx.stroke();
+  return [lx, ly];
+}
+
+function draw() {
+  syncCanvas();
+  const W = cvW, H = cvH;
+  ctx.setTransform(cvDpr, 0, 0, cvDpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  if (stlModel) { drawSTL(W, H); return; }
+
+  // Pure clean white paper — zero grid squares, zero frame clutter
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+
+  if (mode === 'fzu') {
+    const img = face === 1 ? paperImgs.L : paperImgs.R;
+    if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, 0, 0, W, H);
+  } else {
+    // Clean A4 paper subtle corner registration hairlines only
+    ctx.strokeStyle = '#d4d4ce'; ctx.lineWidth = 1;
+    const m = 14, l = 12;
+    [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, dx, dy]) => {
+      ctx.beginPath(); ctx.moveTo(x, y + dy * l); ctx.lineTo(x, y); ctx.lineTo(x + dx * l, y); ctx.stroke();
+    });
+  }
+
+  // G-code overlay (Step 3 Preview & Step 4 Live Print)
+  if (gcodeJob) {
+    if (step === 3 && showTravel && gcodeJob.travels.length) {
+      drawStrokes(gcodeJob.travels, 0, gcodeJob.travels.length / 4, 'rgba(225,37,27,0.20)', 0.65);
+    }
+    if (step === 4) {
+      const doneIdx = printState.done ? gcodeJob.strokeCount : printState.strokeIdx;
+      drawStrokes(gcodeJob.strokes, doneIdx, gcodeJob.strokeCount, 'rgba(20,56,117,0.18)', 0.95);
+      drawStrokes(gcodeJob.strokes, 0, doneIdx, '#143875', 1.15);
+    } else {
+      const nDraw = Math.max(0, Math.round(gcodeJob.strokeCount * (gcodePct / 100)));
+      const tip = drawStrokes(gcodeJob.strokes, 0, nDraw, gcodeJob.mode === '3D' ? '#1f2937' : '#143875', 1.05);
+      if (tip && gcodePct < 100) {
+        ctx.fillStyle = '#143875'; ctx.beginPath(); ctx.arc(tip[0], tip[1], 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.stroke();
+      }
+    }
+  }
+
+  // Calibration points shown cleanly during Step 2
+  if (step === 2) {
+    const calState = curCalState();
+    curBM().forEach((b, i) => {
+      const [bx, by] = toPx(b.x, b.y);
+      if (bx < -10 || bx > W + 10 || by < -10 || by > H + 10) return;
+      const st = calState[i], isAct = calActive === i;
+      if (st === 'pred') {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#111111'; ctx.lineWidth = isAct ? 1.6 : 1.1;
+        ctx.beginPath(); ctx.arc(bx, by, isAct ? 4.2 : 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = st === 'done' ? '#16803c' : (isAct ? '#111111' : 'rgba(17,17,17,0.35)');
+        ctx.beginPath(); ctx.arc(bx, by, isAct ? 3.5 : 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      if (isAct) {
+        ctx.strokeStyle = '#111111'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+    if (target) {
+      const [tx, ty] = toPx(target.x, target.y);
+      ctx.strokeStyle = '#111111'; ctx.lineWidth = 1.4;
+      ctx.strokeRect(tx - 6.5, ty - 6.5, 13, 13);
+    }
+  }
+
+  // Live pen crosshair
+  const [px, py] = toPx(pos.x, pos.y);
+  if (px >= -20 && px <= W + 20 && py >= -20 && py <= H + 20) {
+    ctx.strokeStyle = '#e1251b'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(px - 10, py); ctx.lineTo(px + 10, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py - 10); ctx.lineTo(px, py + 10); ctx.stroke();
+    ctx.fillStyle = '#e1251b'; ctx.beginPath(); ctx.arc(px, py, 2.8, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+window.addEventListener('resize', draw);
+
+cv.addEventListener('pointerdown', e => {
+  if (stlModel) {
+    stlView.dragging = true; stlView.lx = e.clientX; stlView.ly = e.clientY;
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (step !== 2) return;
+  target = toBed(e.clientX, e.clientY);
+  renderFoot(); draw();
+  if (directOn) goTarget();
+});
+cv.addEventListener('pointermove', e => {
+  if (!stlModel || !stlView.dragging) return;
+  stlView.yaw += (e.clientX - stlView.lx) * 0.01;
+  stlView.pitch = Math.max(-1.55, Math.min(1.55, stlView.pitch + (e.clientY - stlView.ly) * 0.01));
+  stlView.lx = e.clientX; stlView.ly = e.clientY;
+  draw();
+});
+cv.addEventListener('pointerup', () => { stlView.dragging = false; });
+cv.addEventListener('wheel', e => {
+  if (!stlModel) return;
+  e.preventDefault();
+  stlView.zoom = Math.max(0.35, Math.min(4.0, stlView.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+  draw();
+}, { passive: false });
+cv.addEventListener('dblclick', () => { if (stlModel) setStlView(-0.68, 0.48); });
+
+document.getElementById('fileIn').addEventListener('change', e => loadPreviewFiles(e.target.files));
+const bedBox = document.getElementById('bedBox');
+bedBox.addEventListener('dragover', e => { e.preventDefault(); bedBox.classList.add('drag'); });
+bedBox.addEventListener('dragleave', () => bedBox.classList.remove('drag'));
+bedBox.addEventListener('drop', e => {
+  e.preventDefault(); bedBox.classList.remove('drag');
+  if (e.dataTransfer.files && e.dataTransfer.files.length) loadPreviewFiles(e.dataTransfer.files);
+});
+
+window.addEventListener('keydown', e => {
+  if (step !== 2 || (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName))) return;
+  const k = e.key.toLowerCase();
+  if (k === 'arrowup' || k === 'w') { e.preventDefault(); jog('Y', 1); }
+  else if (k === 'arrowdown' || k === 's') { e.preventDefault(); jog('Y', -1); }
+  else if (k === 'arrowleft' || k === 'a') { e.preventDefault(); jog('X', -1); }
+  else if (k === 'arrowright' || k === 'd') { e.preventDefault(); jog('X', 1); }
+  else if (k === 'u' || k === 'pageup') { e.preventDefault(); jogZ(1); }
+  else if (k === 'j' || k === 'pagedown') { e.preventDefault(); jogZ(-1); }
+  else if (k === ' ') { e.preventDefault(); estop(); }
+  else if ('1234'.includes(k)) { xyStep = XYS[+k - 1]; renderStage(); }
+});
+
+renderAll();
+(async () => {
+  const isLive = await pollLiveState();
+  await loadSharedBM('fzu', 1);
+  await loadSharedBM('fzu', 2);
+  if (!isLive) refresh();
+})();
+setInterval(() => { pollLiveState(); }, 3500);
+</script>
+</body>
+</html>

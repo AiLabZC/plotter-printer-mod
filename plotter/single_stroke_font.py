@@ -747,6 +747,49 @@ def render_crossed_out_typo(
     return typo_polys + cross_strokes, total_adv
 
 
+def text_to_single_stroke_with_profiles(
+    text: str,
+    font_mm: float = 8.0,
+    line_spacing: float = 1.45,
+    humanize: float = 0.55,
+    seed: int = 42,
+    hershey_style: Optional[str] = None,
+    preset_name: str = "pen",
+    n_profile_samples: int = 24,
+) -> Tuple[List[Polyline], List[Optional[np.ndarray]]]:
+    """
+    同 text_to_single_stroke_polylines，但同步返回每条笔画对应的 MakeMeAHanzi 楷书轮廓宽度曲线
+    (供 brush_dynamics.py 方案 B 'contour' 模式直接映射为 Z 轴压感深度；非汉字笔画对应 None)。
+    """
+    import brush_dynamics as bd
+
+    rng = random.Random(seed)
+    lines = text.replace("\\n", "\n").splitlines()
+    out: List[Polyline] = []
+    profiles: List[Optional[np.ndarray]] = []
+    for idx, line in enumerate(lines):
+        if not line.strip():
+            continue
+        base_y = -idx * font_mm * line_spacing
+        cur_x = rng.uniform(-0.3, 0.3) * humanize
+        phase = rng.uniform(0.0, 2 * math.pi)
+        for ci, ch in enumerate(line):
+            wave = math.sin(phase + ci * 0.28) * 0.25 * humanize if preset_name != "neat" else 0.0
+            c_polys, adv = render_single_stroke_char(
+                ch, cur_x, base_y + wave, font_mm,
+                rng=rng, humanize=humanize, hershey_style=hershey_style, preset_name=preset_name,
+            )
+            ch_profs = bd.get_hanzi_contour_width_profiles(ch, n_samples=n_profile_samples)
+            for si, poly in enumerate(c_polys):
+                out.append(poly)
+                if ch_profs is not None and si < len(ch_profs):
+                    profiles.append(ch_profs[si])
+                else:
+                    profiles.append(None)
+            cur_x += adv
+    return out, profiles
+
+
 def text_to_single_stroke_polylines(
     text: str,
     font_mm: float = 8.0,
