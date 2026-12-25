@@ -5,23 +5,24 @@
     "enabled": true,
     "ref_x": 105.0,
     "ref_y": 120.0,
-    "z_touch_ref": -13.62,
-    "slope_x_per_mm": -0.0010,
-    "slope_y_per_mm": -0.0022,
-    "note": "2026-12-24 四角微探针实测拟合（12/12 不等式通过；slope_x 微调 -0.0012→-0.0010 改善左侧出墨均匀性）：中心 (105,120) 临界触纸 -13.62mm"
+    "z_touch_ref": -13.85,
+    "slope_x_per_mm": -0.0006,
+    "slope_y_per_mm": -0.0021,
+    "note": "2026-12-25 新四脚压紧 A4 四角+中段复测拟合（较旧 -13.62 整体下移 -0.23mm；实测存在 ±0.12mm 鞍面扭曲 TL=-14.11/TR=-13.90/BL=-13.52/BR=-13.80/MR≈-14.05）：线性最优拟合中心 (105,120) 误差 [-0.108,+0.086]mm，覆盖 [47,136]×[125,212] 全域稳定出墨零翘曲"
   },
   "gel_pen_pressure": {
-    "z_qiansi_offset": -0.08,
-    "z_light_offset": -0.15,
-    "z_med_offset": -0.25,
-    "z_heavy_offset": -0.33,
-    "z_swell_offset": -0.37,
+    "z_qiansi_offset": -0.12,
+    "z_light_offset": -0.24,
+    "z_med_offset": -0.27,
+    "z_heavy_offset": -0.31,
+    "z_swell_offset": -0.35,
     "z_exit_offset": 0.28,
     "z_lift_clear": 3.00,
     "z_min_clamp": -15.20,
-    "feed_heavy": 640.0,
-    "feed_med": 960.0,
-    "feed_qiansi": 2400.0,
+    "feed_heavy": 280.0,
+    "feed_med": 880.0,
+    "feed_light": 1450.0,
+    "feed_qiansi": 3000.0,
     "feed_exit": 3500.0,
     "feed_z": 700.0,
     "feed_travel": 4200.0
@@ -29,11 +30,11 @@
   "zero_hook_unload": {
     "enabled": true,
     "rebound_mm": 0.20,
-    "y_cancel_mm": -0.04,
-    "unload_z_offset": 0.35,
+    "y_cancel_mm": 0.00,
+    "unload_z_offset": 0.38,
     "unload_feed": 900.0,
     "sync_m400": true,
-    "note": "Round 2 实测加压降速（med -0.25/F960, heavy -0.33/F640, qiansi -0.08/F2400），消除 v8·2026 与左侧虚墨；回锋 0.20mm + 空中卸弹簧 +0.35mm 保持零翘尾"
+    "note": "v10.1 实测微调：消除 short light (-0.18@F2200) 断墨，上探至 light -0.24/F1450, med -0.27/F880, heavy -0.31/F280, swell -0.35（≈5.2× 速度反差且远低于 -0.46 U形翘曲区）；回锋 0.20mm + 空中卸弹簧 +0.38mm（y_cancel=0）零钩尾"
   },
   "calligraphy_style": {
     "kant_deg": 9.0,
